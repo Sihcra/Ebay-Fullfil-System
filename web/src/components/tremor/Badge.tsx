@@ -7,7 +7,7 @@ import { cx } from "@/lib/cx"
 
 const badgeVariants = tv({
   base: cx(
-    "inline-flex items-center gap-x-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset",
+    "inline-flex items-center gap-x-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:opacity-70",
   ),
   variants: {
     variant: {

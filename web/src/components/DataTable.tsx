@@ -1,3 +1,4 @@
+import { RiInboxLine } from "@remixicon/react"
 import { Card } from "@/components/tremor/Card"
 import {
   Table,
@@ -41,7 +42,8 @@ export function DataTable<T>({
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={columns.length} className="py-10 text-center text-gray-500">
+                <TableCell colSpan={columns.length} className="py-12 text-center text-gray-500">
+                  <RiInboxLine className="mx-auto mb-2 size-8 text-gray-300" aria-hidden="true" />
                   {empty}
                 </TableCell>
               </TableRow>

@@ -2,11 +2,12 @@
 
 import React from "react"
 import { tv, type VariantProps } from "tailwind-variants"
+import { RiCheckboxCircleLine, RiErrorWarningLine, RiInformationLine } from "@remixicon/react"
 
 import { cx } from "@/lib/cx"
 
 const calloutVariants = tv({
-  base: "flex flex-col overflow-hidden rounded-md p-4 text-sm",
+  base: "flex flex-col overflow-hidden rounded-xl p-4 text-sm ring-1 ring-inset ring-current/10",
   variants: {
     variant: {
       default: [
@@ -55,9 +56,16 @@ interface CalloutProps
 
 const Callout = React.forwardRef<HTMLDivElement, CalloutProps>(
   (
-    { title, icon: Icon, className, variant, children, ...props }: CalloutProps,
+    { title, icon, className, variant, children, ...props }: CalloutProps,
     forwardedRef,
   ) => {
+    const Icon =
+      icon ??
+      (variant === "error" || variant === "warning"
+        ? RiErrorWarningLine
+        : variant === "success"
+          ? RiCheckboxCircleLine
+          : RiInformationLine)
     return (
       <div
         ref={forwardedRef}
@@ -68,7 +76,7 @@ const Callout = React.forwardRef<HTMLDivElement, CalloutProps>(
         <div className={cx("flex items-start")}>
           {Icon && typeof Icon === "function" ? (
             <Icon
-              className={cx("mr-1.5 h-5 w-5 shrink-0")}
+              className={cx("mr-2 h-5 w-5 shrink-0")}
               aria-hidden="true"
             />
           ) : (

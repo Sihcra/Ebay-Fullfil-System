@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { RiFileDownloadLine } from "@remixicon/react"
 import { Button } from "@/components/tremor/Button"
 import { exportOrdersAction } from "../orders/actions"
 
@@ -22,6 +23,7 @@ export function ExportReadyButton({ ids }: { ids: number[] }) {
           })
         }
       >
+        <RiFileDownloadLine className="size-4" aria-hidden="true" />
         Xuất {ids.length} đơn sẵn sàng
       </Button>
     </div>
