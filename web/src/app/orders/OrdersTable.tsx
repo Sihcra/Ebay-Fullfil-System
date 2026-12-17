@@ -17,12 +17,22 @@ import {
 } from "@/components/tremor/Table"
 import type { OrderView } from "@/lib/repo"
 import { statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
-import { exportOrdersAction, pullOrdersAction } from "./actions"
+import { checkMangoAction, exportOrdersAction, pullOrdersAction } from "./actions"
+
+const mangoLabel: Record<string, string> = {
+  missing: "Chưa có",
+  rejected: "Bị từ chối",
+  processing: "Đang xử lý",
+  in_production: "Đang sản xuất",
+  shipped: "Đã ship",
+}
+const mangoVariant = (s: string) => (s === "missing" || s === "rejected" ? "error" : s === "shipped" ? "success" : "neutral")
 
 export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; initialStatus: string }) {
   const stores = useMemo(() => [...new Set(orders.map((o) => o.store))], [orders])
   const [pending, startTransition] = useTransition()
   const [pulling, startPull] = useTransition()
+  const [checking, startCheck] = useTransition()
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [status, setStatus] = useState(initialStatus)
   const [store, setStore] = useState("")
@@ -92,6 +102,25 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
             Kéo đơn từ sheet
           </Button>
           <Button
+            variant="secondary"
+            isLoading={checking}
+            loadingText="Đang hỏi Mango..."
+            title="Đối chiếu các đơn bán trong 7 ngày gần đây với Mango"
+            onClick={() =>
+              startCheck(async () => {
+                const res = await checkMangoAction()
+                if (!res.ok) return setMessage({ ok: false, text: res.error })
+                const parts = [`Đã kiểm tra ${res.checked} đơn trong 7 ngày: ${res.onMango} đã có trên Mango`]
+                if (res.tracking) parts.push(`${res.tracking} đơn có tracking mới`)
+                if (res.rejected.length) parts.push(`${res.rejected.length} bị Mango từ chối (${res.rejected.join(", ")})`)
+                parts.push(res.missing.length ? `${res.missing.length} chưa có trên Mango: ${res.missing.join(", ")}` : "không thiếu đơn nào")
+                setMessage({ ok: true, text: parts.join("; ") + "." })
+              })
+            }
+          >
+            Kiểm tra Mango
+          </Button>
+          <Button
             disabled={selected.size === 0}
             isLoading={pending}
             loadingText="Đang xuất..."
@@ -143,13 +172,14 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
               <TableHeaderCell className="text-right">SL</TableHeaderCell>
               <TableHeaderCell>SKU Mango</TableHeaderCell>
               <TableHeaderCell>Khổ in</TableHeaderCell>
+              <TableHeaderCell>Mango</TableHeaderCell>
               <TableHeaderCell>Tracking</TableHeaderCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={12} className="py-10 text-center text-gray-500">
+                <TableCell colSpan={13} className="py-10 text-center text-gray-500">
                   Không có đơn nào khớp bộ lọc.
                 </TableCell>
               </TableRow>
@@ -182,6 +212,13 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                   <TableCell className="text-right tabular-nums">{o.quantity}</TableCell>
                   <TableCell className="font-mono text-xs">{o.sku ?? <span className="text-red-600">Chưa có</span>}</TableCell>
                   <TableCell>{o.productionConfig === "large" ? "Lớn" : "Thường"}</TableCell>
+                  <TableCell>
+                    {o.mangoStatus === null ? (
+                      <span className="text-gray-400">Chưa kiểm tra</span>
+                    ) : (
+                      <Badge variant={mangoVariant(o.mangoStatus)}>{mangoLabel[o.mangoStatus] ?? o.mangoStatus}</Badge>
+                    )}
+                  </TableCell>
                   <TableCell className="font-mono text-xs" title={o.sheetStatus}>
                     {o.tracking ?? <span className="text-gray-500">Chưa có</span>}
                     {o.sheetStatus && <span className="block max-w-48 truncate font-sans text-gray-500">{o.sheetStatus}</span>}

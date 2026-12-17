@@ -13,6 +13,7 @@ type OrderRow = DesignFiles & {
   source_name: string | null
   title: string | null
   sheet_status: string | null
+  mango_status: string | null
   first_name: string | null
   last_name: string | null
   address1: string | null
@@ -40,6 +41,7 @@ export type OrderView = {
   store: string
   title: string
   sheetStatus: string
+  mangoStatus: string | null
   customer: string
   style: string
   color: string
@@ -76,6 +78,7 @@ export function listOrders(): OrderView[] {
     store: row.store ?? row.source_name ?? "",
     title: row.title ?? "",
     sheetStatus: row.sheet_status ?? "",
+    mangoStatus: row.mango_status,
     customer: [row.first_name, row.last_name].filter(Boolean).join(" "),
     style: row.style ?? "",
     color: row.color ?? "",
