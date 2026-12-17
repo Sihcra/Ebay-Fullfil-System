@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { catalogSheetId, importCatalog } from "@/lib/catalog"
+import { saveOrderColor } from "@/lib/itemColor"
 import { checkMango, type MangoCheckResult } from "@/lib/mangoCheck"
 import { pullAllSources, type PullResult } from "@/lib/pull"
 import { createExport, updateOrder, type ExportResult, type OrderEdit } from "@/lib/repo"
@@ -39,5 +40,15 @@ export async function updateOrderAction(id: number, edit: OrderEdit) {
   }
   const result = updateOrder(id, edit)
   if (result.ok) revalidatePath("/", "layout")
+  return result
+}
+
+/** Color picked on the order page: saved on the order and in ITEM column F. */
+export async function saveOrderColorAction(id: number, color: string) {
+  if (!Number.isInteger(id) || typeof color !== "string" || !color.trim() || color.length > 60) {
+    return { ok: false as const, error: "Dữ liệu không hợp lệ." }
+  }
+  const result = await saveOrderColor(id, color)
+  revalidatePath("/", "layout")
   return result
 }

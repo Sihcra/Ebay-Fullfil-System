@@ -5,8 +5,10 @@ import { PageHeader } from "@/components/Sidebar"
 import { Badge } from "@/components/tremor/Badge"
 import { Callout } from "@/components/tremor/Callout"
 import { Card } from "@/components/tremor/Card"
+import { shirtColors } from "@/lib/itemColor"
 import { getOrderDetail } from "@/lib/repo"
 import { driveThumb, mangoLabel, mangoVariant, statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
+import { ColorPicker, ColorSaveMessage, OrderColorProvider, SaveColorButton } from "./OrderColor"
 import { OrderEditForm } from "./OrderEditForm"
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -49,15 +51,21 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   const status = r.status as OrderStatus
 
   return (
-    <>
+    <OrderColorProvider orderId={row.id} colors={shirtColors()} saved={r.color ?? ""} suggestion={r.colorSuggestion}>
       <Link href="/orders" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900">
         <RiArrowLeftLine className="size-4" aria-hidden="true" /> Đơn hàng
       </Link>
       <PageHeader
         title={`Đơn ${row.order_id}`}
         description={[row.title, [row.store, row.order_date].filter(Boolean).join(" · ")].filter(Boolean).join(" — ")}
-        actions={<Badge variant={statusVariant[status]}>{statusLabel[status]}</Badge>}
+        actions={
+          <div className="flex items-center gap-3">
+            <SaveColorButton />
+            <Badge variant={statusVariant[status]}>{statusLabel[status]}</Badge>
+          </div>
+        }
       />
+      <ColorSaveMessage />
 
       {r.review && (
         <Callout variant="error" title="Cần xem xét" className="mb-6">
@@ -80,9 +88,18 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
           <dl className="divide-y divide-gray-100">
             <Field label="Tên sản phẩm">{row.title}</Field>
             <Field label="Item number">{row.item_number}</Field>
-            <Field label="Màu (ITEM)">{design?.color}</Field>
-            <Field label="Màu nhập tay">{row.color_manual}</Field>
-            <Field label="Màu đoán từ tên">{row.color}</Field>
+            <Field label="Màu áo">
+              <ColorPicker />
+              <span className="mt-1 block text-xs text-gray-500">
+                {[
+                  `ITEM: ${design ? design.color || "chưa ghi" : "chưa có item"}`,
+                  row.color_manual && `đơn: ${row.color_manual}`,
+                  row.color && `đoán từ tên: ${row.color}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </Field>
             <Field label="Size">{row.size}</Field>
             <Field label="Số lượng">{row.quantity}</Field>
             <Field label="SKU Mango">
@@ -154,6 +171,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
           Ô SKU, khổ in và link design để trống thì app lấy theo ITEM và SizeTT. Điền vào thì giá trị bạn nhập được ưu tiên.
         </p>
         <OrderEditForm
+          key={row.color_manual ?? ""}
           id={row.id}
           initial={{
             first_name: row.first_name ?? "",
@@ -189,6 +207,6 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
           suggestedColor={r.colorSuggestion}
         />
       </Card>
-    </>
+    </OrderColorProvider>
   )
 }
