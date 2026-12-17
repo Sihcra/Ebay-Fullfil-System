@@ -1,10 +1,7 @@
 import { DesignsSection } from "./DesignsSection"
 import { PageHeader } from "@/components/Sidebar"
-import { Badge } from "@/components/tremor/Badge"
 import { Card } from "@/components/tremor/Card"
 import { Button } from "@/components/tremor/Button"
-import { Input } from "@/components/tremor/Input"
-import { listDesigns } from "@/lib/repo"
 import { MunDesignForm } from "./MunDesignForm"
 import { MunScan } from "./MunScan"
 
