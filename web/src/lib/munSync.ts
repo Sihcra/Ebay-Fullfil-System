@@ -1,7 +1,7 @@
 import "server-only"
 import { catalogSheetId } from "./catalog.ts"
 import { db } from "./db.ts"
-import { driveFileLink, driveFolderId, folderImages, isTwoSidedType, itemRow, parseMunTitle, pickDesignFile } from "./munDesign.ts"
+import { driveFileLink, driveFolderId, folderImages, isTwoSided, itemRow, parseMunTitle, pickDesignFile } from "./munDesign.ts"
 import { munTask, munTasks } from "./mun.ts"
 import { appendRows, listDriveFolder } from "./sheets.ts"
 
@@ -31,7 +31,7 @@ export type PickByHand = {
 }
 
 /** Work out the ITEM row for one Mun task: title says item, print size and color; the folder holds the files. */
-export async function previewMunDesign(title: string, folderLink: string, productType?: string | null): Promise<MunPreview> {
+export async function previewMunDesign(title: string, folderLink: string, token?: number | null): Promise<MunPreview> {
   const t = parseMunTitle(title)
   if (!t) return { ok: false, error: 'Title không có dạng "...<item number>-<S hoặc L>-<màu>", ví dụ "... 840196127551-S-ASH".' }
   const folder = driveFolderId(folderLink)
@@ -43,14 +43,14 @@ export async function previewMunDesign(title: string, folderLink: string, produc
     return { ok: false, error: `Không mở được thư mục Drive: ${(e as Error).message}` }
   }
   const pick = pickDesignFile(files, t.print)
-  const twoSided = isTwoSidedType(productType)
+  const twoSided = isTwoSided(token)
   if (twoSided || "error" in pick) {
     const images = folderImages(files)
     if (images.length === 0) return { ok: false, error: "Thư mục Drive không có ảnh nào." }
     return {
       ok: false,
       pick: true,
-      error: twoSided ? `In 2 mặt (${productType}), chọn file mặt trước và mặt sau.` : `${"error" in pick ? pick.error : ""} Chọn file bằng tay.`,
+      error: twoSided ? `In 2 mặt (task ${token} token), chọn file mặt trước và mặt sau.` : `${"error" in pick ? pick.error : ""} Chọn file bằng tay.`,
       ...t,
       files: images.map((f) => ({ id: f.id, name: f.name, size: f.width && f.height ? `${f.width}x${f.height}` : "" })),
     }
@@ -136,7 +136,7 @@ export async function findMunDesigns(): Promise<{ ok: true; scanned: number; can
       if (!folder) {
         candidates.push({ ...base, ok: false, item_number: parsed.item_number, error: "Task chưa có link thư mục Drive." })
       } else {
-        const p = await previewMunDesign(t.title, folder, detail.product_type)
+        const p = await previewMunDesign(t.title, folder, detail.token)
         candidates.push(p.ok || "pick" in p ? { ...base, ...p } : { ...base, ...p, item_number: parsed.item_number })
       }
     } catch (e) {
@@ -155,7 +155,7 @@ export async function writeMunTasks(taskIds: string[]): Promise<WriteResult> {
       const d = await munTask(id)
       const folder = (d.design_urls ?? []).find((u) => driveFolderId(u))
       if (!folder) continue
-      const p = await previewMunDesign(d.title, folder, d.product_type)
+      const p = await previewMunDesign(d.title, folder, d.token)
       if (p.ok && !ready.some((r) => r.item_number === p.item_number)) ready.push(p)
     } catch {
       // Skip a task Mun or Drive can't give us now; the rest still go in.

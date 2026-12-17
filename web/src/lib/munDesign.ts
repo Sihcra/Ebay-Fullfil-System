@@ -46,8 +46,8 @@ export function itemRow(t: MunTitle, frontUrl: string, backUrl = ""): string[] {
   return [t.item_number, frontUrl, backUrl, "", t.print === "L" ? "large" : "", t.color]
 }
 
-/** Mun product type "Tshirt x2" is a two-sided print: a person picks the front and back files. */
-export const isTwoSidedType = (productType: string | null | undefined) => /x\s*2/i.test(productType ?? "")
+/** A Mun task costing more than 1 token is a two-sided print: a person picks the front and back files. */
+export const isTwoSided = (token: number | null | undefined) => (token ?? 0) > 1
 
 /** Images in a design folder a person can choose from (the PSD is left out). */
 export const folderImages = (files: DriveFile[]) =>

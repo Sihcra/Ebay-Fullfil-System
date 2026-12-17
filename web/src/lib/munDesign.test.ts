@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { driveFolderId, itemRow, parseMunTitle, pickDesignFile, type DriveFile } from "./munDesign.ts"
+import { driveFolderId, isTwoSided, itemRow, parseMunTitle, pickDesignFile, type DriveFile } from "./munDesign.ts"
 
 test("parses item number, print size and color from the end of a Mun title", () => {
   assert.deepEqual(parseMunTitle("San Diego Chargers NFL Football Team AFC Champions Unisex T shirt 840196127551-S-ASH"), {
@@ -37,4 +37,11 @@ test("ITEM row follows the sheet's columns", () => {
   const t = parseMunTitle("x 840196127551-L-ASH")!
   assert.deepEqual(itemRow(t, "LINK"), ["840196127551", "LINK", "", "", "large", "ASH"])
   assert.equal(driveFolderId("https://drive.google.com/drive/folders/1s0-9f9BgGGMNxhsH3aN5cClh-zjy3NrI"), "1s0-9f9BgGGMNxhsH3aN5cClh-zjy3NrI")
+})
+
+test("more than 1 token is a two-sided print", () => {
+  assert.equal(isTwoSided(3), true)
+  assert.equal(isTwoSided(1), false)
+  assert.equal(isTwoSided(0.7), false)
+  assert.equal(isTwoSided(null), false)
 })

@@ -3,7 +3,7 @@ import "server-only"
 // Mun Design public API. Key in web/.env.local as MUN_API_KEY; base can be changed with MUN_API_BASE.
 const BASE = process.env.MUN_API_BASE ?? "https://api-dev.munpod.design"
 
-export type MunTask = { id: string; order_id: string; title: string; status: string; created_at: string }
+export type MunTask = { id: string; order_id: string; title: string; status: string; created_at: string; token?: number | null }
 export type MunTaskDetail = MunTask & { design_urls?: string[] | null; product_type?: string | null }
 
 async function call<T>(path: string): Promise<T> {
