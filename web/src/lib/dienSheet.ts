@@ -1,4 +1,4 @@
-// Parse an order sheet that only holds item + order number (Diễn's "ORDER DIỄN").
+// Parse a staff order sheet that only holds item + order number (Diễn's "ORDER DIỄN", Tâm's "Order Tâm").
 // Buyer name and address come from the "Data" tab of the SOLD EBAY spreadsheet, matched by order number.
 // No imports beyond orderSheet.ts so `node --test` can run it directly.
 import { countryCode, splitName, type SheetOrder } from "./orderSheet.ts"
@@ -6,8 +6,11 @@ import { countryCode, splitName, type SheetOrder } from "./orderSheet.ts"
 export const SOLD_EBAY_ID = "1V7uGKWL5WimRRS1PXYAgT25DVY-dOUiXnV58Z3rm7ow"
 export const SOLD_EBAY_TAB = "Data"
 
-/** Diễn's sheet is told apart from the eBay export by its "Order ID" header. */
-export const isDienSheet = (header: string[]) => header.some((h) => h.trim() === "Order ID")
+/** A staff sheet has "Order ID" (Diễn) or "Order" + "TRACKING" (Tâm); the eBay export says "Order Number". */
+export function isDienSheet(header: string[]) {
+  const h = header.map((x) => x.trim())
+  return h.includes("Order ID") || (h.includes("Order") && h.includes("TRACKING"))
+}
 
 type Address = Pick<SheetOrder, "firstName" | "lastName" | "address1" | "address2" | "city" | "state" | "zip" | "country">
 
@@ -51,10 +54,13 @@ export type DienResult = { orders: SheetOrder[]; skipped: number; waiting: numbe
 /** Rows from `startRow` (1-based sheet row) on. Orders not yet in SOLD EBAY are counted as waiting, not added. */
 export function parseDienSheet(values: string[][], startRow: number, addresses: Map<string, Address>): DienResult {
   const header = (values[0] ?? []).map((h) => h.trim())
-  const at = (name: string) => header.indexOf(name)
-  const c = { store: at("Profile"), date: at("Date"), orderId: at("Order ID"), itemNumber: at("Item Number"),
-    title: at("Title"), variation: at("Variations"), tracking: at("TRACKING"), quantity: at("Quantity"),
-    carrier: at("CARRIER"), status: at("TRẠNG THÁI") }
+  // Each staff member names some columns differently: Diễn's name first, then Tâm's.
+  const at = (...names: string[]) => names.map((n) => header.indexOf(n)).find((i) => i >= 0) ?? -1
+  const c = { store: at("Profile", "ACC"), date: at("Date"), orderId: at("Order ID", "Order"),
+    itemNumber: at("Item Number", "ID"), title: at("Title"), variation: at("Variations", "Size Mau"),
+    tracking: at("TRACKING"), quantity: at("Quantity"), carrier: at("CARRIER"), status: at("TRẠNG THÁI") }
+  // Tâm's date sits in column A, whose header cell holds a link instead of "Date".
+  if (c.date < 0) c.date = 0
   if (c.orderId < 0 || c.itemNumber < 0) throw new Error("Sheet thiếu cột: Order ID, Item Number")
 
   const seen = new Map<string, number>()

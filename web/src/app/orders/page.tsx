@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/Sidebar"
-import { listOrders } from "@/lib/repo"
+import { listOrders, listSources } from "@/lib/repo"
 import { OrdersTable } from "./OrdersTable"
 
 export default async function OrdersPage({ searchParams }: PageProps<"/orders">) {
@@ -10,7 +10,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
         title="Đơn hàng"
         description="Đơn kéo từ các file sheet store. Chọn đơn sẵn sàng để xuất CSV cho Mango."
       />
-      <OrdersTable orders={listOrders()} initialStatus={typeof status === "string" ? status : ""} />
+      <OrdersTable orders={listOrders()} sources={listSources().map((s) => ({ id: s.id, name: s.name }))} initialStatus={typeof status === "string" ? status : ""} />
     </>
   )
 }

@@ -38,3 +38,13 @@ test("reads from the start row, joins SOLD EBAY, waits for missing addresses", (
   assert.equal(o.color, "Black")
   assert.equal(o.size, "M")
 })
+
+test("Tâm's sheet: other header names, date in column A", () => {
+  const TAM = [
+    ["https://drive.example/x", "ACC", "Order", "ID", "Size Mau", "TRACKING", "Quantity", "CARRIER", "TRẠNG THÁI"],
+    ["17/12/2026", "AE1", "01-0003", "555", "WHITE M ", "", "1", "", ""],
+  ]
+  assert.ok(isDienSheet(TAM[0]))
+  const [o] = parseDienSheet(TAM, 2, soldEbayAddresses(SOLD)).orders
+  assert.deepEqual([o.store, o.orderId, o.itemNumber, o.color, o.size, o.orderDate], ["AE1", "01-0003", "555", "White", "M", "2026-12-17"])
+})

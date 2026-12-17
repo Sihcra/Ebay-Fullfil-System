@@ -56,8 +56,10 @@ async function pullSource(src: Source) {
   return { added, updated, skipped, waiting }
 }
 
-export async function pullAllSources(): Promise<PullResult> {
-  const sources = db().prepare("SELECT id, name, spreadsheet_id, tab, start_row FROM sheet_sources ORDER BY id").all() as Source[]
+/** Pull every source, or only `onlyId` when given. */
+export async function pullAllSources(onlyId?: number): Promise<PullResult> {
+  const sources = (db().prepare("SELECT id, name, spreadsheet_id, tab, start_row FROM sheet_sources ORDER BY id").all() as Source[])
+    .filter((s) => onlyId === undefined || s.id === onlyId)
   if (sources.length === 0) return { ok: false, error: "Chưa có file sheet nào. Thêm link sheet ở trang Cài đặt." }
   const total = { added: 0, updated: 0, skipped: 0, waiting: 0 }
   for (const src of sources) {

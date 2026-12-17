@@ -22,7 +22,15 @@ import { mangoLabel, mangoVariant, orderHref, statusLabel, statusVariant, type O
 import { checkMangoAction, exportOrdersAction, pullOrdersAction } from "./actions"
 import { hoverPosition, OrderHoverCard, type HoverState } from "./OrderHoverCard"
 
-export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; initialStatus: string }) {
+export function OrdersTable({
+  orders,
+  sources,
+  initialStatus,
+}: {
+  orders: OrderView[]
+  sources: { id: number; name: string }[]
+  initialStatus: string
+}) {
   const stores = useMemo(() => [...new Set(orders.map((o) => o.store))], [orders])
   const [pending, startTransition] = useTransition()
   const [pulling, startPull] = useTransition()
@@ -30,6 +38,8 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [status, setStatus] = useState(initialStatus)
   const [store, setStore] = useState("")
+  const [source, setSource] = useState("")
+  const [pullFrom, setPullFrom] = useState("")
   const [q, setQ] = useState("")
   const [sort, setSort] = useState<"newest" | "oldest">("newest")
   const [pageSize, setPageSize] = useState(50)
@@ -55,10 +65,11 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
         (o) =>
           (!status || o.status === status) &&
           (!store || o.store === store) &&
+          (!source || o.source === source) &&
           (!s || [o.orderId, o.itemNumber, o.customer, o.sku ?? ""].some((v) => v.toLowerCase().includes(s))),
       )
       .sort((a, b) => dir * (a.date.localeCompare(b.date) || a.id - b.id))
-  }, [orders, status, store, q, sort])
+  }, [orders, status, store, source, q, sort])
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, pageCount)
   // Orders with several lines need ?item= to say which line the link opens.
@@ -103,6 +114,12 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
             </option>
           ))}
         </SelectNative>
+        <SelectNative aria-label="Lọc theo người" className="w-40" value={source} onChange={(e) => resetPage(setSource)(e.target.value)}>
+          <option value="">Đơn của mọi người</option>
+          {sources.map((s) => (
+            <option key={s.id}>{s.name}</option>
+          ))}
+        </SelectNative>
         <SelectNative aria-label="Lọc store" className="w-36" value={store} onChange={(e) => resetPage(setStore)(e.target.value)}>
           <option value="">Mọi store</option>
           {stores.map((s) => (
@@ -119,13 +136,21 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
           <option value="oldest">Cũ nhất trước</option>
         </SelectNative>
         <div className="ml-auto flex gap-2">
+          <SelectNative aria-label="Kéo đơn của ai" className="w-40" value={pullFrom} onChange={(e) => setPullFrom(e.target.value)}>
+            <option value="">Kéo tất cả</option>
+            {sources.map((s) => (
+              <option key={s.id} value={s.id}>
+                Kéo {s.name}
+              </option>
+            ))}
+          </SelectNative>
           <Button
             variant="secondary"
             isLoading={pulling}
             loadingText="Đang kéo đơn..."
             onClick={() =>
               startPull(async () => {
-                const res = await pullOrdersAction()
+                const res = await pullOrdersAction(pullFrom ? Number(pullFrom) : undefined)
                 setMessage(
                   res.ok
                     ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}${res.waiting ? `, ${res.waiting} đơn đang chờ địa chỉ trong SOLD EBAY` : ""}.${res.catalogNote ? ` ${res.catalogNote}.` : ""}` }
@@ -218,6 +243,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
               <TableHeaderCell>Trạng thái</TableHeaderCell>
               <TableHeaderCell>Item number</TableHeaderCell>
               <TableHeaderCell>Ngày</TableHeaderCell>
+              <TableHeaderCell>Người</TableHeaderCell>
               <TableHeaderCell>Store</TableHeaderCell>
               <TableHeaderCell>Khách</TableHeaderCell>
               <TableHeaderCell>Sản phẩm</TableHeaderCell>
@@ -231,7 +257,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={13} className="py-10 text-center text-gray-500">
+                <TableCell colSpan={14} className="py-10 text-center text-gray-500">
                   Không có đơn nào khớp bộ lọc.
                 </TableCell>
               </TableRow>
@@ -271,6 +297,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                   </TableCell>
                   <TableCell>{o.itemNumber}</TableCell>
                   <TableCell>{o.date}</TableCell>
+                  <TableCell>{o.source}</TableCell>
                   <TableCell>{o.store}</TableCell>
                   <TableCell>{o.customer}</TableCell>
                   <TableCell className="max-w-64 truncate" title={o.title}>

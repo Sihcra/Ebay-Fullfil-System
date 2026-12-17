@@ -17,9 +17,10 @@ export async function exportOrdersAction(ids: number[]): Promise<ExportResult> {
 }
 
 /** Refresh ITEM/SizeTT (when set up) and pull new orders. */
-export async function pullOrdersAction(): Promise<PullResult & { catalogNote?: string }> {
+export async function pullOrdersAction(sourceId?: number): Promise<PullResult & { catalogNote?: string }> {
+  if (sourceId !== undefined && !Number.isInteger(sourceId)) return { ok: false, error: "Dữ liệu không hợp lệ." }
   const catalog = catalogSheetId() ? await importCatalog() : null
-  const result = await pullAllSources()
+  const result = await pullAllSources(sourceId)
   if (result.ok || catalog?.ok) revalidatePath("/", "layout")
   if (!result.ok || !catalog) return result
   return {

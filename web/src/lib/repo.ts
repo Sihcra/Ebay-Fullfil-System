@@ -47,6 +47,7 @@ export type OrderView = {
   orderId: string
   itemNumber: string
   date: string
+  source: string // sheet the order came from, i.e. whose order it is
   store: string
   title: string
   sheetStatus: string
@@ -91,6 +92,7 @@ export function listOrders(): OrderView[] {
     orderId: row.order_id,
     itemNumber: row.item_number,
     date: row.order_date ?? "",
+    source: row.source_name ?? "",
     store: row.store ?? row.source_name ?? "",
     title: row.title ?? "",
     sheetStatus: row.sheet_status ?? "",
