@@ -18,9 +18,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection()
   return (
     <html lang="vi" className={`${geist.variable} h-full antialiased`}>
-      <body className="flex min-h-full bg-white text-gray-900">
+      <body className="flex min-h-full bg-gray-50 text-gray-900">
         <Sidebar />
-        <main className="min-w-0 flex-1 px-8 py-6">{children}</main>
+        <main className="min-w-0 flex-1 px-8 py-8 lg:px-10">{children}</main>
       </body>
     </html>
   )

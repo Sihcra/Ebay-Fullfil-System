@@ -10,7 +10,7 @@ import { hasErrorInput } from "@/lib/hasErrorInput"
 const selectNativeStyles = tv({
   base: [
     // base
-    "peer w-full cursor-pointer appearance-none truncate rounded-md border py-2 pl-3 pr-7 shadow-xs outline-hidden transition-all sm:text-sm",
+    "peer w-full cursor-pointer appearance-none truncate rounded-lg border py-2 pl-3 pr-7 shadow-xs outline-hidden transition-all sm:text-sm",
     // background color
     "bg-white dark:bg-gray-950",
     // border color

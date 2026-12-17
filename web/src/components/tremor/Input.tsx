@@ -14,7 +14,7 @@ import { hasErrorInput } from "@/lib/hasErrorInput"
 const inputStyles = tv({
   base: [
     // base
-    "relative block w-full appearance-none rounded-md border px-2.5 py-2 shadow-xs outline-hidden transition sm:text-sm",
+    "relative block w-full appearance-none rounded-lg border px-2.5 py-2 shadow-xs outline-hidden transition sm:text-sm",
     // border color
     "border-gray-300 dark:border-gray-800",
     // text color
