@@ -93,7 +93,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                 const res = await pullOrdersAction()
                 setMessage(
                   res.ok
-                    ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}.` }
+                    ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}.${res.catalogNote ? ` ${res.catalogNote}.` : ""}` }
                     : { ok: false, text: res.error },
                 )
               })
@@ -199,7 +199,8 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                   </TableCell>
                   <TableCell className="font-medium text-gray-900">{o.orderId}</TableCell>
                   <TableCell>
-                    <Badge variant={statusVariant[o.status]}>{statusLabel[o.status]}</Badge>
+                    <Badge variant={statusVariant[o.status]} title={o.review ?? undefined}>{statusLabel[o.status]}</Badge>
+                    {o.review && <span className="mt-1 block max-w-48 text-xs text-red-600">{o.review}</span>}
                   </TableCell>
                   <TableCell>{o.itemNumber}</TableCell>
                   <TableCell>{o.date}</TableCell>

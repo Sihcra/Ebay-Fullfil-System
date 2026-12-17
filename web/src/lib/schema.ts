@@ -44,7 +44,14 @@ CREATE TABLE IF NOT EXISTS designs (
   item_number TEXT PRIMARY KEY,
   title TEXT,
   front_url TEXT, back_url TEXT,
-  mockup_front_url TEXT, mockup_back_url TEXT
+  mockup_front_url TEXT, mockup_back_url TEXT,
+  color TEXT,                     -- ITEM column F, e.g. "S ASH"
+  note TEXT                       -- ITEM column E: "large" or a note that needs review
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS sku_map (
@@ -79,6 +86,7 @@ export function openDb(file: string): DatabaseSync {
     store: "TEXT", title: "TEXT", transaction_id: "TEXT", ship_service: "TEXT", sheet_row: "INTEGER", sheet_status: "TEXT",
     mango_status: "TEXT", mango_checked_at: "TEXT",
   })
+  addMissingColumns(conn, "designs", { color: "TEXT", note: "TEXT" })
   return conn
 }
 

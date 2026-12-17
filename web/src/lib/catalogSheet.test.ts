@@ -1,0 +1,47 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { parseItemTab, parseSizeTab, productionConfigOf, reviewReason } from "./catalogSheet.ts"
+import { skuKey } from "./match.ts"
+
+const D = (id: string) => `https://drive.google.com/file/d/${id}/view`
+const HEADER = ["、", "Front", "back", "MK_front", "MK_BACK"]
+
+test("ITEM rows map columns and skip junk", () => {
+  const rows = parseItemTab([
+    HEADER,
+    ["100000000001", D("f1"), "", "", "", "BLACK "],
+    ["100000000002", D("f2"), D("b2"), "", "large", "S ASH"],
+    ["not a number", D("x")],
+    ["100000000003", "snox"],
+  ])
+  assert.equal(rows.length, 3)
+  assert.deepEqual(rows[0], {
+    item_number: "100000000001", front_url: D("f1"), back_url: null, mockup_front_url: null, mockup_back_url: null,
+    note: null, color: "BLACK",
+  })
+  assert.equal(rows[1].back_url, D("b2"))
+  assert.equal(rows[1].note, "large")
+  assert.equal(rows[2].front_url, null) // "snox" is not a link
+})
+
+test("duplicate item numbers merge, later non-empty cells win", () => {
+  const [d] = parseItemTab([HEADER, ["111111", D("old"), "", "", "", "White"], ["111111", D("new")]])
+  assert.equal(d.front_url, D("new"))
+  assert.equal(d.color, "White")
+})
+
+test("large and notes", () => {
+  assert.equal(productionConfigOf("large"), "large")
+  assert.equal(productionConfigOf("large có in cánh tay"), "large")
+  assert.equal(productionConfigOf(null), "")
+  assert.equal(reviewReason("large"), null)
+  assert.match(reviewReason("IN CANH TAY")!, /IN CANH TAY/)
+  assert.match(reviewReason("large có in cánh tay")!, /cánh tay/)
+})
+
+test("SizeTT labels become lookup keys", () => {
+  const rows = parseSizeTab([[], ["Black S", "5000BK0000S"], ["s ash XL", "18000AH000XL"], ["Black S", "OTHER00000S"], ["note", ""]])
+  assert.equal(rows.length, 2)
+  assert.equal(rows.find((r) => r.key === skuKey("S ASH", "xl"))?.sku, "18000AH000XL")
+  assert.equal(rows.find((r) => r.key === skuKey("black", "S"))?.sku, "5000BK0000S")
+})

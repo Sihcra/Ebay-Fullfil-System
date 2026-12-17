@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { catalogSheetId, importCatalog } from "@/lib/catalog"
 import { checkMango, type MangoCheckResult } from "@/lib/mangoCheck"
 import { pullAllSources, type PullResult } from "@/lib/pull"
 import { createExport, type ExportResult } from "@/lib/repo"
@@ -14,10 +15,16 @@ export async function exportOrdersAction(ids: number[]): Promise<ExportResult> {
   return result
 }
 
-export async function pullOrdersAction(): Promise<PullResult> {
+/** Refresh ITEM/SizeTT (when set up) and pull new orders. */
+export async function pullOrdersAction(): Promise<PullResult & { catalogNote?: string }> {
+  const catalog = catalogSheetId() ? await importCatalog() : null
   const result = await pullAllSources()
-  if (result.ok) revalidatePath("/", "layout")
-  return result
+  if (result.ok || catalog?.ok) revalidatePath("/", "layout")
+  if (!result.ok || !catalog) return result
+  return {
+    ...result,
+    catalogNote: catalog.ok ? `ITEM ${catalog.designs} item, SizeTT ${catalog.skus} mã` : `ITEM/SizeTT lỗi: ${catalog.error}`,
+  }
 }
 
 export async function checkMangoAction(): Promise<MangoCheckResult> {

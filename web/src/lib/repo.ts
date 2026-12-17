@@ -1,7 +1,7 @@
 import "server-only"
 import { toMangoCsv, type MangoRow } from "./csv.ts"
 import { db } from "./db.ts"
-import { resolveOrder, type DesignFiles } from "./match.ts"
+import { resolveOrder, type Design, type DesignFiles } from "./match.ts"
 import type { OrderStatus } from "./status.ts"
 
 type OrderRow = DesignFiles & {
@@ -49,6 +49,7 @@ export type OrderView = {
   quantity: number
   sku: string | null
   productionConfig: string
+  review: string | null
   country: string
   status: OrderStatus
   tracking: string | null
@@ -59,7 +60,7 @@ const all = <T,>(sql: string, ...params: (string | number | null)[]) =>
 
 function resolvedOrders() {
   const designs = new Map(
-    all<DesignFiles & { item_number: string }>("SELECT * FROM designs").map((d) => [d.item_number, d]),
+    all<Design & { item_number: string }>("SELECT * FROM designs").map((d) => [d.item_number, d]),
   )
   const skuMap = new Map(all<{ key: string; sku: string }>("SELECT key, sku FROM sku_map").map((s) => [s.key, s.sku]))
   const rows = all<OrderRow>(
@@ -81,11 +82,12 @@ export function listOrders(): OrderView[] {
     mangoStatus: row.mango_status,
     customer: [row.first_name, row.last_name].filter(Boolean).join(" "),
     style: row.style ?? "",
-    color: row.color ?? "",
+    color: r.color ?? "",
     size: row.size ?? "",
     quantity: row.quantity,
     sku: r.sku,
-    productionConfig: row.production_config,
+    productionConfig: r.production_config,
+    review: r.review,
     country: row.country ?? "",
     status: r.status as OrderStatus,
     tracking: row.tracking,
@@ -123,6 +125,13 @@ export function createExport(ids: number[], line = "FASTUS"): ExportResult {
   const picked = resolvedOrders().filter(({ row }) => wanted.has(row.id))
   if (picked.length === 0) return { ok: false, error: "Chưa chọn đơn nào." }
 
+  const held = picked.filter(({ r }) => r.review)
+  if (held.length > 0) {
+    return {
+      ok: false,
+      error: `${held.length} đơn cần xem xét trước khi xuất: ${held.map(({ row }) => row.order_id).join(", ")}`,
+    }
+  }
   const blocked = picked.filter(({ r }) => !r.sku || (!r.front_url && !r.back_url))
   if (blocked.length > 0) {
     return {
@@ -144,7 +153,7 @@ export function createExport(ids: number[], line = "FASTUS"): ExportResult {
     country: row.country,
     phone: row.phone,
     quantity: row.quantity,
-    production_config: row.production_config,
+    production_config: r.production_config,
     front_url: r.front_url,
     mockup_front_url: r.mockup_front_url,
     back_url: r.back_url,

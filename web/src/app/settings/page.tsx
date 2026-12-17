@@ -6,6 +6,8 @@ import { SelectNative } from "@/components/tremor/SelectNative"
 import { listSources } from "@/lib/repo"
 import { serviceAccountEmail } from "@/lib/sheets"
 import { AddSourceForm } from "./AddSourceForm"
+import { CatalogForm } from "./CatalogForm"
+import { catalogSheetId } from "@/lib/catalog"
 
 export default function SettingsPage() {
   return (
@@ -34,6 +36,14 @@ export default function SettingsPage() {
       />
 
       <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card className="lg:col-span-2">
+          <h2 className="text-sm font-medium text-gray-900">Design và mã SKU (tab ITEM và SizeTT)</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            ITEM cho link design, màu áo và khổ in theo item number. SizeTT cho mã SKU Mango theo màu + size. Mỗi lần
+            kéo đơn, app đọc lại hai tab này.
+          </p>
+          <CatalogForm current={catalogSheetId()} />
+        </Card>
         <Card>
           <h2 className="text-sm font-medium text-gray-900">Google (service account)</h2>
           <p className="mt-1 text-sm text-gray-500">

@@ -32,23 +32,44 @@ export type DesignFiles = {
   mockup_back_url: string | null
 }
 
+/** A catalog entry: files plus the shirt color and note from the ITEM tab. */
+export type Design = DesignFiles & { color?: string | null; note?: string | null }
+
+/** "large" anywhere in the ITEM note means a large print. */
+export function productionConfigOf(note: string | null | undefined): string {
+  return note && /\blarge\b/i.test(note) ? "large" : ""
+}
+
+/** Anything in the ITEM note besides "large" (sleeve print, other shop...) needs a person to look. */
+export function reviewReason(note: string | null | undefined): string | null {
+  const rest = (note ?? "").replace(/\blarge\b/gi, "").trim()
+  return rest ? `ITEM ghi chú: ${note!.trim()}` : null
+}
+
 export type OrderInput = DesignFiles & {
   item_number: string
   color: string | null
   size: string | null
   sku: string | null
+  production_config?: string
   status: string
 }
 
-export type Resolved = DesignFiles & { sku: string | null; status: string }
+export type Resolved = DesignFiles & {
+  sku: string | null
+  status: string
+  color: string | null // ITEM color, else the color guessed from the eBay title
+  production_config: string
+  review: string | null
+}
 
-// Statuses past "ready" are set by actions (export, tracking), never recomputed.
+// Statuses past "ready" are set by actions (export, tracking), never recomputed. "review" is recomputed.
 const LOCKED = new Set(["exported", "tracking", "synced"])
 
 /** Fill design + SKU from lookups (manual values on the order win) and compute status. */
 export function resolveOrder(
   order: OrderInput,
-  designs: Map<string, DesignFiles>,
+  designs: Map<string, Design>,
   skuMap: Map<string, string>,
 ): Resolved {
   const d = designs.get(order.item_number.trim())
@@ -59,14 +80,19 @@ export function resolveOrder(
     mockup_front_url: pick("mockup_front_url"),
     mockup_back_url: pick("mockup_back_url"),
   }
-  const sku =
-    order.sku || (order.color && order.size ? skuMap.get(skuKey(order.color, order.size)) ?? null : null)
+  const color = d?.color?.trim() || order.color
+  const sku = order.sku || (color && order.size ? skuMap.get(skuKey(color, order.size)) ?? null : null)
+  // A color written in ITEM that SizeTT does not know (zip hoodie, Old Gold...) also needs a person.
+  const review =
+    reviewReason(d?.note) ??
+    (!order.sku && d?.color?.trim() && order.size && !sku ? `Màu "${d.color.trim()} ${order.size}" không có trong SizeTT` : null)
 
   let status = order.status
   if (!LOCKED.has(status)) {
     if (!files.front_url && !files.back_url) status = "missing_design"
+    else if (review) status = "review"
     else if (!sku) status = "missing_sku"
     else status = "ready"
   }
-  return { ...files, sku, status }
+  return { ...files, sku, status, color, production_config: order.production_config || productionConfigOf(d?.note), review }
 }

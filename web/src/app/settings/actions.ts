@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { importCatalog, setCatalogSheet } from "@/lib/catalog"
 import { addSource, removeSource, type AddSourceResult } from "@/lib/pull"
 
 export async function addSourceAction(link: string, tab: string): Promise<AddSourceResult> {
@@ -15,4 +16,13 @@ export async function removeSourceAction(id: number) {
   const result = removeSource(id)
   if (result.ok) revalidatePath("/settings")
   return result
+}
+
+export async function setCatalogSheetAction(link: string) {
+  if (typeof link !== "string") return { ok: false as const, error: "Dữ liệu không hợp lệ." }
+  const saved = await setCatalogSheet(link)
+  if (!saved.ok) return saved
+  const imported = await importCatalog()
+  revalidatePath("/", "layout")
+  return imported.ok ? { ...imported, name: saved.name } : imported
 }

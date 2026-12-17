@@ -1,12 +1,18 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { resolveOrder, skuKey, skuKeyFromLabel, type DesignFiles } from "./match.ts"
+import { resolveOrder, skuKey, skuKeyFromLabel, type Design, type DesignFiles } from "./match.ts"
 
 const noFiles: DesignFiles = { front_url: null, back_url: null, mockup_front_url: null, mockup_back_url: null }
-const designs = new Map<string, DesignFiles>([["111", { ...noFiles, front_url: "https://drive/front" }]])
+const designs = new Map<string, Design>([
+  ["111", { ...noFiles, front_url: "https://drive/front" }],
+  ["222", { ...noFiles, front_url: "https://drive/f2", color: "S ASH", note: "large" }],
+  ["333", { ...noFiles, front_url: "https://drive/f3", color: "Black", note: "IN CANH TAY" }],
+  ["444", { ...noFiles, front_url: "https://drive/f4", color: "zip hoodie" }],
+])
 const skuMap = new Map([
   [skuKeyFromLabel("Black 2XL")!, "5000BK002XL"],
   [skuKeyFromLabel("Forest Green XL")!, "5000FG000XL"],
+  [skuKeyFromLabel("s ash XL")!, "18000AH000XL"],
 ])
 const base = { ...noFiles, item_number: "111", color: "Black", size: "2XL", sku: null, status: "new" }
 
@@ -41,4 +47,24 @@ test("manual sku and design on the order win", () => {
 
 test("exported orders keep their status", () => {
   assert.equal(resolveOrder({ ...base, item_number: "999", status: "exported" }, designs, skuMap).status, "exported")
+})
+
+test("ITEM color beats the title color, large comes from the note", () => {
+  const r = resolveOrder({ ...base, item_number: "222", color: "Black", size: "XL" }, designs, skuMap)
+  assert.equal(r.color, "S ASH")
+  assert.equal(r.sku, "18000AH000XL")
+  assert.equal(r.production_config, "large")
+  assert.equal(r.status, "ready")
+})
+
+test("other ITEM notes hold the order for review", () => {
+  const r = resolveOrder({ ...base, item_number: "333" }, designs, skuMap)
+  assert.equal(r.status, "review")
+  assert.match(r.review!, /CANH TAY/)
+})
+
+test("an ITEM color SizeTT does not know holds the order for review", () => {
+  const r = resolveOrder({ ...base, item_number: "444", size: "L" }, designs, skuMap)
+  assert.equal(r.status, "review")
+  assert.match(r.review!, /zip hoodie L/)
 })
