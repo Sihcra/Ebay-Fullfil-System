@@ -9,7 +9,8 @@ type ServiceAccount = { client_email: string; private_key: string; token_uri?: s
 export const GOOGLE_KEY_PATH =
   process.env.GOOGLE_KEY_PATH ?? path.join(process.cwd(), "secrets", "google.json")
 
-const SCOPE = "https://www.googleapis.com/auth/spreadsheets"
+// Sheets to read and write ITEM, Drive read-only to look inside design folders.
+const SCOPE = "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.readonly"
 const API = "https://sheets.googleapis.com/v4/spreadsheets"
 
 let cached: { token: string; exp: number } | null = null
@@ -105,4 +106,25 @@ export async function writeCell(id: string, tab: string, cell: string, value: st
     method: "PUT",
     body: JSON.stringify({ values: [[value]] }),
   })
+}
+
+/** Append rows after the last row of a tab, written exactly as given (links stay text). */
+export async function appendRows(id: string, tab: string, rows: string[][]): Promise<{ updatedRange?: string }> {
+  const a1 = encodeURIComponent(`${quoteTab(tab)}!A1`)
+  const r = await call<{ updates?: { updatedRange?: string } }>(
+    `${API}/${id}/values/${a1}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+    { method: "POST", body: JSON.stringify({ values: rows }) },
+  )
+  return { updatedRange: r.updates?.updatedRange }
+}
+
+export type DriveItem = { id: string; name: string; mimeType: string; width?: number; height?: number }
+
+/** Files directly inside a Drive folder (the folder must be shared with the service account or "anyone with the link"). */
+export async function listDriveFolder(folderId: string): Promise<DriveItem[]> {
+  const q = encodeURIComponent(`'${folderId.replace(/'/g, "")}' in parents and trashed = false`)
+  const r = await call<{ files: { id: string; name: string; mimeType: string; imageMediaMetadata?: { width?: number; height?: number } }[] }>(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType,imageMediaMetadata(width,height))&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true`,
+  )
+  return r.files.map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, width: f.imageMediaMetadata?.width, height: f.imageMediaMetadata?.height }))
 }

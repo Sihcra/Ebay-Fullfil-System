@@ -1,9 +1,11 @@
 import { DataTable, FileLink } from "@/components/DataTable"
 import { PageHeader } from "@/components/Sidebar"
 import { Badge } from "@/components/tremor/Badge"
+import { Card } from "@/components/tremor/Card"
 import { Button } from "@/components/tremor/Button"
 import { Input } from "@/components/tremor/Input"
 import { listDesigns } from "@/lib/repo"
+import { MunDesignForm } from "./MunDesignForm"
 
 export default function DesignsPage() {
   return (
@@ -18,6 +20,14 @@ export default function DesignsPage() {
           </>
         }
       />
+      <Card className="mb-6">
+        <h2 className="text-sm font-medium text-gray-900">Lấy design từ Mun</h2>
+        <p className="mt-1 text-sm text-gray-500">
+          Dán title của task Mun (kết thúc bằng item number-S hoặc L-màu) và link thư mục Drive. S lấy ảnh khổ thường, L lấy ảnh 4800x5400 và ghi
+          &quot;large&quot; ở cột E. App xem trước dòng sẽ ghi, bấm Ghi thì dòng được thêm vào cuối tab ITEM.
+        </p>
+        <MunDesignForm />
+      </Card>
       <DataTable
         rows={listDesigns()}
         rowKey={(d) => d.item_number}
