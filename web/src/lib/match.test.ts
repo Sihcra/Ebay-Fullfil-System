@@ -68,3 +68,9 @@ test("an ITEM color SizeTT does not know holds the order for review", () => {
   assert.equal(r.status, "review")
   assert.match(r.review!, /zip hoodie L/)
 })
+
+test("orders Mango rejected wait for review with the reason", () => {
+  const r = resolveOrder({ ...base, mango_status: "rejected", mango_note: "ip_violation" }, designs, skuMap)
+  assert.equal(r.status, "review")
+  assert.equal(r.review, "Mango từ chối: ip_violation")
+})

@@ -114,6 +114,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                 if (res.tracking) parts.push(`${res.tracking} đơn có tracking mới`)
                 if (res.rejected.length) parts.push(`${res.rejected.length} bị Mango từ chối (${res.rejected.join(", ")})`)
                 parts.push(res.missing.length ? `${res.missing.length} chưa có trên Mango: ${res.missing.join(", ")}` : "không thiếu đơn nào")
+                if (res.elsewhere) parts.push(`${res.elsewhere} đơn không có trên Mango nhưng đã có tracking (ship nơi khác)`)
                 setMessage({ ok: true, text: parts.join("; ") + "." })
               })
             }

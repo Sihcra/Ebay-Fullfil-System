@@ -52,6 +52,8 @@ export type OrderInput = DesignFiles & {
   size: string | null
   sku: string | null
   production_config?: string
+  mango_status?: string | null
+  mango_note?: string | null
   status: string
 }
 
@@ -82,9 +84,12 @@ export function resolveOrder(
   }
   const color = d?.color?.trim() || order.color
   const sku = order.sku || (color && order.size ? skuMap.get(skuKey(color, order.size)) ?? null : null)
-  // A color written in ITEM that SizeTT does not know (zip hoodie, Old Gold...) also needs a person.
+  // Orders Mango rejected wait for a person to read the reason before going out again.
+  const rejected = order.mango_status === "rejected" ? `Mango từ chối${order.mango_note ? `: ${order.mango_note}` : ""}` : null
   const review =
+    rejected ??
     reviewReason(d?.note) ??
+    // A color written in ITEM that SizeTT does not know (zip hoodie, Old Gold...) also needs a person.
     (!order.sku && d?.color?.trim() && order.size && !sku ? `Màu "${d.color.trim()} ${order.size}" không có trong SizeTT` : null)
 
   let status = order.status

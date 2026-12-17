@@ -3,7 +3,7 @@ import { db } from "./db.ts"
 import { ebayNumberOf, mangoOrdersSince, type MangoOrder } from "./mango.ts"
 
 export type MangoCheckResult =
-  | { ok: true; checked: number; onMango: number; missing: string[]; rejected: string[]; tracking: number }
+  | { ok: true; checked: number; onMango: number; missing: string[]; rejected: string[]; tracking: number; elsewhere: number }
   | { ok: false; error: string }
 
 type Row = { id: number; order_id: string; order_date: string | null; status: string; tracking: string | null; exported_by_app: number }
@@ -48,10 +48,10 @@ export async function checkMango(days = 7): Promise<MangoCheckResult> {
 
   const conn = db()
   const save = conn.prepare(
-    "UPDATE orders SET mango_status = ?, mango_checked_at = datetime('now', 'localtime'), status = ?, tracking = ? WHERE id = ?",
+    "UPDATE orders SET mango_status = ?, mango_note = ?, mango_checked_at = datetime('now', 'localtime'), status = ?, tracking = ? WHERE id = ?",
   )
   const SETTLED = new Set(["tracking", "synced"])
-  const result = { checked: rows.length, onMango: 0, missing: [] as string[], rejected: [] as string[], tracking: 0 }
+  const result = { checked: rows.length, onMango: 0, missing: [] as string[], rejected: [] as string[], tracking: 0, elsewhere: 0 }
   conn.exec("BEGIN")
   try {
     for (const r of rows) {
@@ -66,11 +66,14 @@ export async function checkMango(days = 7): Promise<MangoCheckResult> {
         }
         if (!SETTLED.has(status)) status = tracking ? "tracking" : "exported"
       } else {
-        ;(m ? result.rejected : result.missing).push(r.order_id)
+        // Not on Mango but already has tracking: shipped some other way, nothing to do.
+        if (!m && tracking) result.elsewhere++
+        else (m ? result.rejected : result.missing).push(r.order_id)
         // "new" lets match.ts work out design / SKU / ready again.
         if (!tracking && !r.exported_by_app && !SETTLED.has(status)) status = "new"
       }
-      save.run(m?.status ?? "missing", status, tracking, r.id)
+      const note = m?.status === "rejected" ? [m.rejected_status, m.error?.msg].filter(Boolean).join(": ") || null : null
+      save.run(m?.status ?? "missing", note, status, tracking, r.id)
     }
     conn.exec("COMMIT")
   } catch (e) {

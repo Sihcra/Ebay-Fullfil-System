@@ -10,6 +10,8 @@ export type MangoOrder = {
   source_order_code: string | null // the eBay order number
   status: string // e.g. processing, in_production, shipped, rejected
   tracking_number: string | null
+  rejected_status: string | null // e.g. ip_violation
+  error: { reason_code?: string; msg?: string } | null
   created_at: string
 }
 

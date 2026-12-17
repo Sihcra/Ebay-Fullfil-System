@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS orders (
   sheet_status TEXT,              -- "TRẠNG THÁI" column as last pulled
   mango_status TEXT,              -- Mango order status at last check; 'missing' = not on Mango
   mango_checked_at TEXT,
+  mango_note TEXT,                -- why Mango rejected it, e.g. "ip_violation"
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (source_id, order_id, item_number, line_no)
 );
@@ -84,7 +85,7 @@ export function openDb(file: string): DatabaseSync {
   conn.exec(SCHEMA)
   addMissingColumns(conn, "orders", {
     store: "TEXT", title: "TEXT", transaction_id: "TEXT", ship_service: "TEXT", sheet_row: "INTEGER", sheet_status: "TEXT",
-    mango_status: "TEXT", mango_checked_at: "TEXT",
+    mango_status: "TEXT", mango_checked_at: "TEXT", mango_note: "TEXT",
   })
   addMissingColumns(conn, "designs", { color: "TEXT", note: "TEXT" })
   return conn
