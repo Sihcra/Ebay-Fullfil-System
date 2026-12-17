@@ -27,8 +27,7 @@ const isLarge = (f: DriveFile) => (f.width === 4800 && f.height === 5400) || /\b
  * Pick the image that matches the print size; the PSD is never used.
  */
 export function pickDesignFile(files: DriveFile[], print: "S" | "L"): { file: DriveFile } | { error: string } {
-  const images = files.filter((f) => f.mimeType.startsWith("image/") && !/photoshop/i.test(f.mimeType) && !/\.psd$/i.test(f.name))
-  const pool = images.filter((f) => isLarge(f) === (print === "L"))
+  const pool = folderImages(files).filter((f) => isLarge(f) === (print === "L"))
   if (pool.length === 1) return { file: pool[0] }
   const kind = print === "L" ? "khổ lớn 4800x5400" : "khổ thường"
   if (pool.length === 0) return { error: `Thư mục không có ảnh ${kind}.` }
@@ -43,6 +42,13 @@ export function driveFolderId(url: string): string | null {
 }
 
 /** ITEM columns as the sheet uses them today: A item, B front, C back, D mockup front, E "large" or empty, F color. */
-export function itemRow(t: MunTitle, frontUrl: string): string[] {
-  return [t.item_number, frontUrl, "", "", t.print === "L" ? "large" : "", t.color]
+export function itemRow(t: MunTitle, frontUrl: string, backUrl = ""): string[] {
+  return [t.item_number, frontUrl, backUrl, "", t.print === "L" ? "large" : "", t.color]
 }
+
+/** Mun product type "Tshirt x2" is a two-sided print: a person picks the front and back files. */
+export const isTwoSidedType = (productType: string | null | undefined) => /x\s*2/i.test(productType ?? "")
+
+/** Images in a design folder a person can choose from (the PSD is left out). */
+export const folderImages = (files: DriveFile[]) =>
+  files.filter((f) => f.mimeType.startsWith("image/") && !/photoshop/i.test(f.mimeType) && !/\.psd$/i.test(f.name))

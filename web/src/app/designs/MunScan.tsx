@@ -4,7 +4,7 @@ import { useState, useTransition } from "react"
 import { Button } from "@/components/tremor/Button"
 import { driveThumb } from "@/lib/status"
 import type { MunCandidate } from "@/lib/munSync"
-import { findMunAction, writeMunTasksAction } from "./actions"
+import { findMunAction, writeMunPickedAction, writeMunTasksAction } from "./actions"
 
 export function MunScan() {
   const [list, setList] = useState<MunCandidate[] | null>(null)
@@ -100,13 +100,15 @@ export function MunScan() {
                         {/* eslint-disable-next-line @next/next/no-img-element -- Drive thumbnail, not a local asset */}
                         <img src={driveThumb(c.fileUrl, 120) ?? ""} alt={c.fileName} referrerPolicy="no-referrer" className="size-16 rounded border border-gray-200 object-contain" />
                       </a>
+                    ) : "pick" in c ? (
+                      <PickFiles candidate={c} />
                     ) : (
                       <span className="text-red-700">{c.error}</span>
                     )}
                   </td>
                   <td className="p-2 font-mono">{c.item_number}</td>
-                  <td className="p-2">{c.ok ? (c.print === "L" ? "Lớn" : "Thường") : ""}</td>
-                  <td className="p-2">{c.ok ? c.color : ""}</td>
+                  <td className="p-2">{c.ok || "pick" in c ? (c.print === "L" ? "Lớn" : "Thường") : ""}</td>
+                  <td className="p-2">{c.ok || "pick" in c ? c.color : ""}</td>
                   <td className="p-2">{c.orders || ""}</td>
                   <td className="p-2 text-xs text-gray-500">
                     <span className="block max-w-md truncate" title={c.title}>{c.title}</span>
@@ -124,6 +126,59 @@ export function MunScan() {
           {message.text}
         </p>
       )}
+    </div>
+  )
+}
+
+type Pick = Extract<MunCandidate, { pick: true }>
+
+/** Two-sided task: staff choose which file is the front and which the back, then save the row. */
+function PickFiles({ candidate: c }: { candidate: Pick }) {
+  const [front, setFront] = useState("")
+  const [back, setBack] = useState("")
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [pending, startTransition] = useTransition()
+  if (result?.ok) return <span className="text-emerald-700">{result.text}</span>
+  const select = (label: string, value: string, set: (v: string) => void) => (
+    <label className="flex items-center gap-2 text-xs">
+      <span className="w-16 text-gray-500">{label}</span>
+      <select className="max-w-72 rounded border border-gray-300 px-2 py-1" value={value} onChange={(e) => set(e.target.value)}>
+        <option value="">{label === "Mặt sau" ? "Không in mặt sau" : "Chọn file"}</option>
+        {c.files.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.name}
+            {f.size ? ` (${f.size})` : ""}
+          </option>
+        ))}
+      </select>
+      {value && (
+        <a href={`https://drive.google.com/file/d/${value}/view`} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
+          Xem
+        </a>
+      )}
+    </label>
+  )
+  return (
+    <div className="w-96 space-y-1">
+      <p className="text-amber-700">{c.error}</p>
+      {select("Mặt trước", front, setFront)}
+      {select("Mặt sau", back, setBack)}
+      <Button
+        variant="secondary"
+        className="mt-1"
+        disabled={!front}
+        isLoading={pending}
+        loadingText="Đang lưu..."
+        onClick={() =>
+          startTransition(async () => {
+            const res = await writeMunPickedAction(c.taskId, front, back)
+            setResult(res.ok ? { ok: true, text: `Đã lưu vào ITEM${res.range ? ` (${res.range})` : ""}.` } : { ok: false, text: res.error })
+          })
+        }
+      >
+        Lưu vào ITEM
+      </Button>
+      {result && !result.ok && <p className="text-red-700">{result.text}</p>}
     </div>
   )
 }

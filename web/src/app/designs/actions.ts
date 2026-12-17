@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { findMunDesigns, previewMunDesign, writeMunDesign, writeMunTasks } from "@/lib/munSync"
+import { findMunDesigns, previewMunDesign, writeMunDesign, writeMunPicked, writeMunTasks } from "@/lib/munSync"
 
 const valid = (...s: unknown[]) => s.every((x) => typeof x === "string" && x.length < 2000)
 
@@ -26,6 +26,16 @@ export async function writeMunTasksAction(taskIds: string[]) {
     return { ok: false as const, error: "Dữ liệu không hợp lệ." }
   }
   const res = await writeMunTasks(taskIds)
+  if (res.ok) revalidatePath("/", "layout")
+  return res
+}
+
+export async function writeMunPickedAction(taskId: string, frontId: string, backId: string) {
+  const id = /^[\w-]{1,64}$/
+  if (![taskId, frontId].every((x) => typeof x === "string" && id.test(x)) || typeof backId !== "string" || (backId && !id.test(backId))) {
+    return { ok: false as const, error: "Dữ liệu không hợp lệ." }
+  }
+  const res = await writeMunPicked(taskId, frontId, backId)
   if (res.ok) revalidatePath("/", "layout")
   return res
 }
