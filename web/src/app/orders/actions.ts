@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { catalogSheetId, importCatalog } from "@/lib/catalog"
 import { checkMango, type MangoCheckResult } from "@/lib/mangoCheck"
 import { pullAllSources, type PullResult } from "@/lib/pull"
-import { createExport, type ExportResult } from "@/lib/repo"
+import { createExport, updateOrder, type ExportResult, type OrderEdit } from "@/lib/repo"
 
 export async function exportOrdersAction(ids: number[]): Promise<ExportResult> {
   if (!Array.isArray(ids) || !ids.every(Number.isInteger)) return { ok: false, error: "Danh sách đơn không hợp lệ." }
@@ -29,6 +29,15 @@ export async function pullOrdersAction(): Promise<PullResult & { catalogNote?: s
 
 export async function checkMangoAction(): Promise<MangoCheckResult> {
   const result = await checkMango()
+  if (result.ok) revalidatePath("/", "layout")
+  return result
+}
+
+export async function updateOrderAction(id: number, edit: OrderEdit) {
+  if (!Number.isInteger(id) || typeof edit !== "object" || edit === null) {
+    return { ok: false as const, error: "Dữ liệu không hợp lệ." }
+  }
+  const result = updateOrder(id, edit)
   if (result.ok) revalidatePath("/", "layout")
   return result
 }

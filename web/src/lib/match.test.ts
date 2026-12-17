@@ -74,3 +74,14 @@ test("orders Mango rejected wait for review with the reason", () => {
   assert.equal(r.status, "review")
   assert.equal(r.review, "Mango từ chối: ip_violation")
 })
+
+test("a person can release an order held for review", () => {
+  const r = resolveOrder({ ...base, item_number: "333", review_ok: 1 }, designs, skuMap)
+  assert.equal(r.review, null)
+  assert.equal(r.status, "ready")
+})
+
+test("a manual normal print overrides ITEM large", () => {
+  const r = resolveOrder({ ...base, item_number: "222", size: "XL", production_config: "normal" }, designs, skuMap)
+  assert.equal(r.production_config, "")
+})

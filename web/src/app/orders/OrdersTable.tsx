@@ -1,6 +1,8 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useMemo, useRef, useState, useTransition } from "react"
 import { Badge } from "@/components/tremor/Badge"
 import { Button } from "@/components/tremor/Button"
 import { Card } from "@/components/tremor/Card"
@@ -16,17 +18,9 @@ import {
   TableRow,
 } from "@/components/tremor/Table"
 import type { OrderView } from "@/lib/repo"
-import { statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
+import { mangoLabel, mangoVariant, statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
 import { checkMangoAction, exportOrdersAction, pullOrdersAction } from "./actions"
-
-const mangoLabel: Record<string, string> = {
-  missing: "Chưa có",
-  rejected: "Bị từ chối",
-  processing: "Đang xử lý",
-  in_production: "Đang sản xuất",
-  shipped: "Đã ship",
-}
-const mangoVariant = (s: string) => (s === "missing" || s === "rejected" ? "error" : s === "shipped" ? "success" : "neutral")
+import { hoverPosition, OrderHoverCard, type HoverState } from "./OrderHoverCard"
 
 export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; initialStatus: string }) {
   const stores = useMemo(() => [...new Set(orders.map((o) => o.store))], [orders])
@@ -38,6 +32,17 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
   const [store, setStore] = useState("")
   const [q, setQ] = useState("")
   const [selected, setSelected] = useState<Set<number>>(new Set())
+  const router = useRouter()
+  const [hover, setHover] = useState<HoverState | null>(null)
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const showHover = (order: OrderView, el: HTMLElement) => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current)
+    hoverTimer.current = setTimeout(() => setHover({ order, ...hoverPosition(el.getBoundingClientRect()) }), 350)
+  }
+  const hideHover = () => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current)
+    setHover(null)
+  }
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -188,7 +193,18 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
             {rows.map((o) => {
               const key = o.id
               return (
-                <TableRow key={key}>
+                <TableRow
+                  key={key}
+                  className="cursor-pointer hover:bg-gray-50"
+                  onMouseEnter={(e) => showHover(o, e.currentTarget)}
+                  onMouseLeave={hideHover}
+                  onClick={(e) => {
+                    // The checkbox and links keep their own click.
+                    if ((e.target as HTMLElement).closest("input, a, button")) return
+                    hideHover()
+                    router.push(`/orders/${o.id}`)
+                  }}
+                >
                   <TableCell className="pl-4">
                     <input
                       type="checkbox"
@@ -198,10 +214,14 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                       onChange={() => toggle(key)}
                     />
                   </TableCell>
-                  <TableCell className="font-medium text-gray-900">{o.orderId}</TableCell>
+                  <TableCell className="font-medium text-gray-900">
+                    <Link href={`/orders/${o.id}`} className="hover:text-blue-600 hover:underline" onClick={hideHover}>
+                      {o.orderId}
+                    </Link>
+                  </TableCell>
                   <TableCell>
                     <Badge variant={statusVariant[o.status]} title={o.review ?? undefined}>{statusLabel[o.status]}</Badge>
-                    {o.review && <span className="mt-1 block max-w-48 text-xs text-red-600">{o.review}</span>}
+                    {o.review && <span className="mt-1 block max-w-56 truncate text-xs text-red-600">{o.review}</span>}
                   </TableCell>
                   <TableCell>{o.itemNumber}</TableCell>
                   <TableCell>{o.date}</TableCell>
@@ -231,6 +251,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
           </TableBody>
         </Table>
       </TableRoot>
+      {hover && <OrderHoverCard state={hover} />}
     </Card>
   )
 }

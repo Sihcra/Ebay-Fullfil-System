@@ -29,3 +29,20 @@ export const statusVariant: Record<OrderStatus, "default" | "neutral" | "success
   tracking: "success",
   synced: "success",
 }
+
+export const mangoLabel: Record<string, string> = {
+  missing: "Chưa có",
+  rejected: "Bị từ chối",
+  processing: "Đang xử lý",
+  in_production: "Đang sản xuất",
+  shipped: "Đã ship",
+}
+
+export const mangoVariant = (s: string) =>
+  s === "missing" || s === "rejected" ? ("error" as const) : s === "shipped" ? ("success" as const) : ("neutral" as const)
+
+/** Drive file link -> small preview image (works when the file is shared "anyone with the link"). */
+export function driveThumb(url: string | null | undefined, width = 400): string | null {
+  const id = url?.match(/\/file\/d\/([\w-]+)/)?.[1] ?? url?.match(/[?&]id=([\w-]+)/)?.[1]
+  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w${width}` : null
+}

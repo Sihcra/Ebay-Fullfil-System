@@ -14,6 +14,14 @@ type OrderRow = DesignFiles & {
   title: string | null
   sheet_status: string | null
   mango_status: string | null
+  mango_note: string | null
+  review_ok: number
+  note: string | null
+  mango_checked_at: string | null
+  ship_service: string | null
+  transaction_id: string | null
+  sheet_row: number | null
+  created_at: string
   first_name: string | null
   last_name: string | null
   address1: string | null
@@ -51,6 +59,10 @@ export type OrderView = {
   productionConfig: string
   review: string | null
   country: string
+  address: string
+  phone: string
+  frontUrl: string | null
+  backUrl: string | null
   status: OrderStatus
   tracking: string | null
 }
@@ -58,14 +70,16 @@ export type OrderView = {
 const all = <T,>(sql: string, ...params: (string | number | null)[]) =>
   db().prepare(sql).all(...params) as unknown as T[]
 
-function resolvedOrders() {
+function resolvedOrders(onlyId?: number) {
   const designs = new Map(
     all<Design & { item_number: string }>("SELECT * FROM designs").map((d) => [d.item_number, d]),
   )
   const skuMap = new Map(all<{ key: string; sku: string }>("SELECT key, sku FROM sku_map").map((s) => [s.key, s.sku]))
   const rows = all<OrderRow>(
     `SELECT o.*, s.name AS source_name FROM orders o LEFT JOIN sheet_sources s ON s.id = o.source_id
+     ${onlyId === undefined ? "" : "WHERE o.id = ?"}
      ORDER BY o.order_date DESC, o.id DESC`,
+    ...(onlyId === undefined ? [] : [onlyId]),
   )
   return rows.map((row) => ({ row, r: resolveOrder(row, designs, skuMap) }))
 }
@@ -89,6 +103,12 @@ export function listOrders(): OrderView[] {
     productionConfig: r.production_config,
     review: r.review,
     country: row.country ?? "",
+    address: [row.address1, row.address2, row.city, [row.state, row.zip].filter(Boolean).join(" "), row.country]
+      .filter(Boolean)
+      .join(", "),
+    phone: row.phone ?? "",
+    frontUrl: r.front_url,
+    backUrl: r.back_url,
     status: r.status as OrderStatus,
     tracking: row.tracking,
   }))
@@ -180,4 +200,63 @@ export function createExport(ids: number[], line = "FASTUS"): ExportResult {
     conn.exec("ROLLBACK")
     return { ok: false, error: `Không lưu được file xuất: ${(e as Error).message}` }
   }
+}
+
+export type OrderDetail = {
+  row: OrderRow
+  resolved: ReturnType<typeof resolveOrder>
+  design: (Design & { item_number: string }) | null
+  exports: { id: number; created_at: string; file_name: string }[]
+}
+
+export function getOrderDetail(id: number): OrderDetail | null {
+  const [hit] = resolvedOrders(id)
+  if (!hit) return null
+  const design =
+    (db().prepare("SELECT * FROM designs WHERE item_number = ?").get(hit.row.item_number) as
+      | (Design & { item_number: string })
+      | undefined) ?? null
+  const exports = all<{ id: number; created_at: string; file_name: string }>(
+    `SELECT e.id, e.created_at, e.file_name FROM exports e JOIN export_items i ON i.export_id = e.id
+     WHERE i.order_row_id = ? ORDER BY e.id DESC`,
+    id,
+  )
+  return { row: hit.row, resolved: hit.r, design, exports }
+}
+
+// Fields a person may change on one order. Empty text clears a manual override (null = use ITEM / SizeTT).
+export const EDITABLE = [
+  "first_name", "last_name", "phone", "address1", "address2", "city", "state", "zip", "country",
+  "size", "quantity", "sku", "production_config", "front_url", "back_url", "mockup_front_url", "mockup_back_url",
+  "review_ok", "note",
+] as const
+export type OrderEdit = Partial<Record<(typeof EDITABLE)[number], string | number | null>>
+
+export function updateOrder(id: number, edit: OrderEdit): { ok: true } | { ok: false; error: string } {
+  const sets: string[] = []
+  const values: (string | number | null)[] = []
+  for (const k of EDITABLE) {
+    if (!(k in edit)) continue
+    let v = edit[k]
+    if (k === "quantity") {
+      const n = Number(v)
+      if (!Number.isInteger(n) || n < 1) return { ok: false, error: "Số lượng phải là số nguyên từ 1." }
+      v = n
+    } else if (k === "review_ok") {
+      v = v ? 1 : 0
+    } else if (k === "production_config") {
+      if (v !== "" && v !== "large" && v !== "normal") return { ok: false, error: "Khổ in chỉ nhận theo ITEM, thường hoặc lớn." }
+    } else {
+      v = typeof v === "string" ? v.trim() : v
+      if (k.endsWith("_url") && v && !/^https?:\/\//i.test(String(v))) return { ok: false, error: `Link ${k} phải bắt đầu bằng http.` }
+      if (k === "sku" && v) v = String(v).toUpperCase()
+      if (k === "size" && v) v = String(v).toUpperCase()
+      if (v === "") v = null
+    }
+    sets.push(`${k} = ?`)
+    values.push(v ?? null)
+  }
+  if (sets.length === 0) return { ok: false, error: "Không có gì để lưu." }
+  const r = db().prepare(`UPDATE orders SET ${sets.join(", ")} WHERE id = ?`).run(...values, id)
+  return r.changes ? { ok: true } : { ok: false, error: "Không tìm thấy đơn." }
 }

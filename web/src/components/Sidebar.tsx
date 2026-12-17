@@ -57,9 +57,6 @@ export function Sidebar() {
           })}
         </ul>
       </nav>
-      <p className="mt-auto rounded-md border border-amber-200 bg-amber-50 px-2 py-2 text-xs text-amber-900">
-        Bản xem trước: dữ liệu mẫu, các nút chức năng chưa bật.
-      </p>
     </aside>
   )
 }
