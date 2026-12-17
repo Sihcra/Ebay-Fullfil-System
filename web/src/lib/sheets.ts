@@ -108,11 +108,14 @@ export async function writeCell(id: string, tab: string, cell: string, value: st
   })
 }
 
-/** Append rows after the last row of a tab, written exactly as given (links stay text). */
+/**
+ * Append rows after the last row of a tab, entered as if typed in the sheet, so an item number
+ * lands as a plain number like the rows people type (RAW would store it as text with a leading ').
+ */
 export async function appendRows(id: string, tab: string, rows: string[][]): Promise<{ updatedRange?: string }> {
   const a1 = encodeURIComponent(`${quoteTab(tab)}!A1`)
   const r = await call<{ updates?: { updatedRange?: string } }>(
-    `${API}/${id}/values/${a1}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+    `${API}/${id}/values/${a1}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
     { method: "POST", body: JSON.stringify({ values: rows }) },
   )
   return { updatedRange: r.updates?.updatedRange }

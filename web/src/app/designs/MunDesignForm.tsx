@@ -7,7 +7,7 @@ import { driveThumb } from "@/lib/status"
 import type { MunPreview } from "@/lib/munSync"
 import { previewMunAction, writeMunAction } from "./actions"
 
-const COLUMNS = ["A Item", "B Front", "C Back", "D MK_front", "E", "F Màu"]
+const COLUMNS = ["A Item", "B Front", "C Back", "D MK_front", "E", "F Màu", "G Nguồn"]
 
 export function MunDesignForm() {
   const [title, setTitle] = useState("")

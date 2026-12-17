@@ -35,7 +35,7 @@ test("S takes the normal image, L the 4800x5400 one, never the PSD", () => {
 
 test("ITEM row follows the sheet's columns", () => {
   const t = parseMunTitle("x 840196127551-L-ASH")!
-  assert.deepEqual(itemRow(t, "LINK"), ["840196127551", "LINK", "", "", "large", "ASH"])
+  assert.deepEqual(itemRow(t, "LINK"), ["840196127551", "LINK", "", "", "large", "ASH", "Mun"])
   assert.equal(driveFolderId("https://drive.google.com/drive/folders/1s0-9f9BgGGMNxhsH3aN5cClh-zjy3NrI"), "1s0-9f9BgGGMNxhsH3aN5cClh-zjy3NrI")
 })
 

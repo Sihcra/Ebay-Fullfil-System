@@ -41,9 +41,14 @@ export function driveFolderId(url: string): string | null {
   return url.match(/\/folders\/([\w-]{10,})/)?.[1] ?? null
 }
 
-/** ITEM columns as the sheet uses them today: A item, B front, C back, D mockup front, E "large" or empty, F color. */
-export function itemRow(t: MunTitle, frontUrl: string, backUrl = ""): string[] {
-  return [t.item_number, frontUrl, backUrl, "", t.print === "L" ? "large" : "", t.color]
+/**
+ * ITEM columns as the sheet uses them today: A item, B front, C back, D mockup front, E "large" or empty, F color,
+ * G where the design came from ("Mun" or "Pink").
+ */
+export function itemRow(t: MunTitle, frontUrl: string, backUrl = "", source = "Mun"): string[] {
+  // Rows are entered as if typed, so a color must never start like a formula.
+  const color = t.color.replace(/^[=+@-]+/, "").trim()
+  return [t.item_number, frontUrl, backUrl, "", t.print === "L" ? "large" : "", color, source]
 }
 
 /** A Mun task costing more than 1 token is a two-sided print: a person picks the front and back files. */
