@@ -17,7 +17,7 @@ let cached: { token: string; exp: number } | null = null
 function loadKey(): ServiceAccount {
   let raw: string
   try {
-    raw = readFileSync(GOOGLE_KEY_PATH, "utf8")
+    raw = readFileSync(/*turbopackIgnore: true*/ GOOGLE_KEY_PATH, "utf8")
   } catch {
     throw new Error(`Không tìm thấy file khóa Google ở ${GOOGLE_KEY_PATH}`)
   }

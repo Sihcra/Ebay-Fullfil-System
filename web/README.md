@@ -15,6 +15,20 @@ npm run dev -- -p 3100
 
 Mở http://localhost:3100.
 
+## Cho nhân viên dùng qua mạng LAN
+
+```
+npm run lan         # build rồi chạy bản production ở cổng 3100, mở cho cả mạng LAN
+```
+
+Lần đầu, mở PowerShell bằng quyền Administrator và cho phép cổng 3100 (chỉ máy trong cùng mạng LAN):
+
+```
+New-NetFirewallRule -DisplayName "Fulfill eBay app (TCP 3100, LAN only)" -Direction Inbound -Protocol TCP -LocalPort 3100 -RemoteAddress LocalSubnet -Action Allow -Profile Any
+```
+
+Nhân viên mở `http://<IP máy này>:3100`. App chưa có đăng nhập: ai trong mạng LAN cũng xem và sửa được đơn.
+
 ## Lệnh khác
 
 - `npm test`: chạy test cho phần ghép đơn và tạo CSV
