@@ -8,6 +8,7 @@ import { Button } from "@/components/tremor/Button"
 import { Card } from "@/components/tremor/Card"
 import { Input } from "@/components/tremor/Input"
 import { SelectNative } from "@/components/tremor/SelectNative"
+import { RiFilter3Line } from "@remixicon/react"
 import {
   Table,
   TableBody,
@@ -21,6 +22,9 @@ import type { OrderView } from "@/lib/repo"
 import { mangoLabel, mangoVariant, orderHref, statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
 import { checkMangoAction, exportOrdersAction, pullOrdersAction } from "./actions"
 import { hoverPosition, OrderHoverCard, type HoverState } from "./OrderHoverCard"
+
+// Compact, borderless-looking selects so the filter row reads as one quiet strip.
+const filterSelect = "w-auto border-transparent bg-gray-100 py-1.5 text-xs shadow-none hover:bg-gray-200/70 sm:text-xs"
 
 export function OrdersTable({
   orders,
@@ -97,109 +101,130 @@ export function OrdersTable({
 
   return (
     <Card className="p-0">
-      <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 p-4">
-        <Input
-          type="search"
-          placeholder="Tìm order ID, item number, khách, SKU"
-          aria-label="Tìm đơn"
-          className="w-72"
-          value={q}
-          onChange={(e) => resetPage(setQ)(e.target.value)}
-        />
-        <SelectNative aria-label="Lọc trạng thái" className="w-44" value={status} onChange={(e) => resetPage(setStatus)(e.target.value)}>
-          <option value="">Mọi trạng thái</option>
-          {(Object.keys(statusLabel) as OrderStatus[]).map((s) => (
-            <option key={s} value={s}>
-              {statusLabel[s]}
-            </option>
-          ))}
-        </SelectNative>
-        <SelectNative aria-label="Lọc theo người" className="w-40" value={source} onChange={(e) => resetPage(setSource)(e.target.value)}>
-          <option value="">Đơn của mọi người</option>
-          {sources.map((s) => (
-            <option key={s.id}>{s.name}</option>
-          ))}
-        </SelectNative>
-        <SelectNative aria-label="Lọc store" className="w-36" value={store} onChange={(e) => resetPage(setStore)(e.target.value)}>
-          <option value="">Mọi store</option>
-          {stores.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </SelectNative>
-        <SelectNative
-          aria-label="Sắp xếp theo ngày"
-          className="w-36"
-          value={sort}
-          onChange={(e) => resetPage(setSort)(e.target.value as "newest" | "oldest")}
-        >
-          <option value="newest">Mới nhất trước</option>
-          <option value="oldest">Cũ nhất trước</option>
-        </SelectNative>
-        <div className="ml-auto flex gap-2">
-          <SelectNative aria-label="Kéo đơn của ai" className="w-40" value={pullFrom} onChange={(e) => setPullFrom(e.target.value)}>
-            <option value="">Kéo tất cả</option>
-            {sources.map((s) => (
-              <option key={s.id} value={s.id}>
-                Kéo {s.name}
+      <div className="space-y-3 border-b border-gray-200 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="search"
+            placeholder="Tìm order ID, item number, khách, SKU"
+            aria-label="Tìm đơn"
+            className="w-full sm:max-w-sm"
+            value={q}
+            onChange={(e) => resetPage(setQ)(e.target.value)}
+          />
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <SelectNative aria-label="Kéo đơn của ai" className="w-36" value={pullFrom} onChange={(e) => setPullFrom(e.target.value)}>
+              <option value="">Kéo tất cả</option>
+              {sources.map((s) => (
+                <option key={s.id} value={s.id}>
+                  Kéo {s.name}
+                </option>
+              ))}
+            </SelectNative>
+            <Button
+              variant="secondary"
+              isLoading={pulling}
+              loadingText="Đang kéo đơn..."
+              onClick={() =>
+                startPull(async () => {
+                  const res = await pullOrdersAction(pullFrom ? Number(pullFrom) : undefined)
+                  setMessage(
+                    res.ok
+                      ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}${res.waiting ? `, ${res.waiting} đơn đang chờ địa chỉ trong SOLD EBAY` : ""}.${res.catalogNote ? ` ${res.catalogNote}.` : ""}` }
+                      : { ok: false, text: res.error },
+                  )
+                })
+              }
+            >
+              Kéo đơn từ sheet
+            </Button>
+            <Button
+              variant="secondary"
+              isLoading={checking}
+              loadingText="Đang hỏi Mango..."
+              title="Đối chiếu các đơn bán trong 7 ngày gần đây với Mango"
+              onClick={() =>
+                startCheck(async () => {
+                  const res = await checkMangoAction()
+                  if (!res.ok) return setMessage({ ok: false, text: res.error })
+                  const parts = [`Đã kiểm tra ${res.checked} đơn trong 7 ngày: ${res.onMango} đã có trên Mango`]
+                  if (res.tracking) parts.push(`${res.tracking} đơn có tracking mới`)
+                  if (res.rejected.length) parts.push(`${res.rejected.length} bị Mango từ chối (${res.rejected.join(", ")})`)
+                  parts.push(res.missing.length ? `${res.missing.length} chưa có trên Mango: ${res.missing.join(", ")}` : "không thiếu đơn nào")
+                  if (res.elsewhere) parts.push(`${res.elsewhere} đơn không có trên Mango nhưng đã có tracking (ship nơi khác)`)
+                  setMessage({ ok: true, text: parts.join("; ") + "." })
+                })
+              }
+            >
+              Kiểm tra Mango
+            </Button>
+            <Button
+              disabled={selected.size === 0}
+              isLoading={pending}
+              loadingText="Đang xuất..."
+              onClick={() =>
+                startTransition(async () => {
+                  const res = await exportOrdersAction([...selected])
+                  if (res.ok) {
+                    setSelected(new Set())
+                    setMessage({ ok: true, text: `Đã xuất ${res.count} đơn.` })
+                    window.open(`/exports/${res.id}`, "_self") // file download, not a page
+                  } else {
+                    setMessage({ ok: false, text: res.error })
+                  }
+                })
+              }
+            >
+              Xuất CSV ({selected.size})
+            </Button>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <RiFilter3Line className="size-4 text-gray-400" aria-hidden="true" />
+          <SelectNative aria-label="Lọc trạng thái" className={filterSelect} value={status} onChange={(e) => resetPage(setStatus)(e.target.value)}>
+            <option value="">Mọi trạng thái</option>
+            {(Object.keys(statusLabel) as OrderStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {statusLabel[s]}
               </option>
             ))}
           </SelectNative>
-          <Button
-            variant="secondary"
-            isLoading={pulling}
-            loadingText="Đang kéo đơn..."
-            onClick={() =>
-              startPull(async () => {
-                const res = await pullOrdersAction(pullFrom ? Number(pullFrom) : undefined)
-                setMessage(
-                  res.ok
-                    ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}${res.waiting ? `, ${res.waiting} đơn đang chờ địa chỉ trong SOLD EBAY` : ""}.${res.catalogNote ? ` ${res.catalogNote}.` : ""}` }
-                    : { ok: false, text: res.error },
-                )
-              })
-            }
+          <SelectNative aria-label="Lọc theo người" className={filterSelect} value={source} onChange={(e) => resetPage(setSource)(e.target.value)}>
+            <option value="">Đơn của mọi người</option>
+            {sources.map((s) => (
+              <option key={s.id}>{s.name}</option>
+            ))}
+          </SelectNative>
+          <SelectNative aria-label="Lọc store" className={filterSelect} value={store} onChange={(e) => resetPage(setStore)(e.target.value)}>
+            <option value="">Mọi store</option>
+            {stores.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </SelectNative>
+          <SelectNative
+            aria-label="Sắp xếp theo ngày"
+            className={filterSelect}
+            value={sort}
+            onChange={(e) => resetPage(setSort)(e.target.value as "newest" | "oldest")}
           >
-            Kéo đơn từ sheet
-          </Button>
-          <Button
-            variant="secondary"
-            isLoading={checking}
-            loadingText="Đang hỏi Mango..."
-            title="Đối chiếu các đơn bán trong 7 ngày gần đây với Mango"
-            onClick={() =>
-              startCheck(async () => {
-                const res = await checkMangoAction()
-                if (!res.ok) return setMessage({ ok: false, text: res.error })
-                const parts = [`Đã kiểm tra ${res.checked} đơn trong 7 ngày: ${res.onMango} đã có trên Mango`]
-                if (res.tracking) parts.push(`${res.tracking} đơn có tracking mới`)
-                if (res.rejected.length) parts.push(`${res.rejected.length} bị Mango từ chối (${res.rejected.join(", ")})`)
-                parts.push(res.missing.length ? `${res.missing.length} chưa có trên Mango: ${res.missing.join(", ")}` : "không thiếu đơn nào")
-                if (res.elsewhere) parts.push(`${res.elsewhere} đơn không có trên Mango nhưng đã có tracking (ship nơi khác)`)
-                setMessage({ ok: true, text: parts.join("; ") + "." })
-              })
-            }
-          >
-            Kiểm tra Mango
-          </Button>
-          <Button
-            disabled={selected.size === 0}
-            isLoading={pending}
-            loadingText="Đang xuất..."
-            onClick={() =>
-              startTransition(async () => {
-                const res = await exportOrdersAction([...selected])
-                if (res.ok) {
-                  setSelected(new Set())
-                  setMessage({ ok: true, text: `Đã xuất ${res.count} đơn.` })
-                  window.open(`/exports/${res.id}`, "_self") // file download, not a page
-                } else {
-                  setMessage({ ok: false, text: res.error })
-                }
-              })
-            }
-          >
-            Xuất CSV ({selected.size})
-          </Button>
+            <option value="newest">Mới nhất trước</option>
+            <option value="oldest">Cũ nhất trước</option>
+          </SelectNative>
+          {(status || source || store || q) && (
+            <button
+              type="button"
+              className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+              onClick={() => {
+                setStatus("")
+                setSource("")
+                setStore("")
+                setQ("")
+                setPage(1)
+              }}
+            >
+              Xóa lọc
+            </button>
+          )}
+          <span className="ml-auto text-xs text-gray-500 tabular-nums">{filtered.length} đơn</span>
         </div>
       </div>
       {message && (
