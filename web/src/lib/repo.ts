@@ -248,6 +248,13 @@ export type OrderDetail = {
   exports: { id: number; created_at: string; file_name: string }[]
 }
 
+/** All lines of one eBay order, oldest first. The order page URL is the eBay order ID. */
+export const orderLines = (orderId: string) =>
+  all<{ id: number; item_number: string; title: string | null }>(
+    "SELECT id, item_number, title FROM orders WHERE order_id = ? ORDER BY id",
+    orderId,
+  )
+
 export function getOrderDetail(id: number): OrderDetail | null {
   const [hit] = resolvedOrders(id)
   if (!hit) return null

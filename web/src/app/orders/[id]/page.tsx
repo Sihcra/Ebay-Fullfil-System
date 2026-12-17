@@ -6,8 +6,8 @@ import { Badge } from "@/components/tremor/Badge"
 import { Callout } from "@/components/tremor/Callout"
 import { Card } from "@/components/tremor/Card"
 import { hasPendingItemLinks, shirtColors } from "@/lib/itemColor"
-import { getOrderDetail } from "@/lib/repo"
-import { driveThumb, mangoLabel, mangoVariant, statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
+import { getOrderDetail, orderLines } from "@/lib/repo"
+import { driveThumb, mangoLabel, orderHref, mangoVariant, statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
 import { ColorPicker, ColorSaveMessage, OrderColorProvider, SaveColorButton } from "./OrderColor"
 import { OrderEditForm } from "./OrderEditForm"
 
@@ -43,9 +43,13 @@ function DesignImage({ label, url }: { label: string; url: string | null }) {
   )
 }
 
-export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
+export default async function OrderPage({ params, searchParams }: PageProps<"/orders/[id]">) {
   const { id } = await params
-  const detail = /^\d+$/.test(id) ? getOrderDetail(Number(id)) : null
+  const { item } = await searchParams
+  // Old links used the app's row number; new ones use the eBay order ID ("13-15569-03803").
+  const lines = /^\d+$/.test(id) ? [] : orderLines(id)
+  const line = lines.find((l) => l.item_number === item) ?? lines[0]
+  const detail = /^\d+$/.test(id) ? getOrderDetail(Number(id)) : line ? getOrderDetail(line.id) : null
   if (!detail) notFound()
   const { row, resolved: r, design, exports } = detail
   const status = r.status as OrderStatus
@@ -66,6 +70,20 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
         }
       />
       <ColorSaveMessage />
+      {lines.length > 1 && (
+        <nav aria-label="Các item trong đơn" className="mb-6 flex flex-wrap gap-2 text-sm">
+          {lines.map((l) => (
+            <Link
+              key={l.id}
+              href={orderHref(row.order_id, l.item_number, true)}
+              aria-current={l.id === row.id ? "page" : undefined}
+              className={`rounded-md border px-2 py-1 ${l.id === row.id ? "border-blue-500 text-blue-700" : "border-gray-200 text-gray-600 hover:border-gray-400"}`}
+            >
+              Item {l.item_number}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {r.review && (
         <Callout variant="error" title="Cần xem xét" className="mb-6">

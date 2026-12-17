@@ -18,7 +18,7 @@ import {
   TableRow,
 } from "@/components/tremor/Table"
 import type { OrderView } from "@/lib/repo"
-import { mangoLabel, mangoVariant, statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
+import { mangoLabel, mangoVariant, orderHref, statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
 import { checkMangoAction, exportOrdersAction, pullOrdersAction } from "./actions"
 import { hoverPosition, OrderHoverCard, type HoverState } from "./OrderHoverCard"
 
@@ -61,6 +61,12 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
   }, [orders, status, store, q, sort])
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, pageCount)
+  // Orders with several lines need ?item= to say which line the link opens.
+  const lineCount = useMemo(() => {
+    const n = new Map<string, number>()
+    for (const o of orders) n.set(o.orderId, (n.get(o.orderId) ?? 0) + 1)
+    return n
+  }, [orders])
   const rows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
   // Any change to the filters starts again from the first page.
   const resetPage = <T,>(set: (v: T) => void) => (v: T) => {
@@ -242,7 +248,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                     // The checkbox and links keep their own click.
                     if ((e.target as HTMLElement).closest("input, a, button")) return
                     hideHover()
-                    router.push(`/orders/${o.id}`)
+                    router.push(orderHref(o.orderId, o.itemNumber, (lineCount.get(o.orderId) ?? 0) > 1))
                   }}
                 >
                   <TableCell className="pl-4">
@@ -255,7 +261,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                     />
                   </TableCell>
                   <TableCell className="font-medium text-gray-900">
-                    <Link href={`/orders/${o.id}`} className="hover:text-blue-600 hover:underline" onClick={hideHover}>
+                    <Link href={orderHref(o.orderId, o.itemNumber, (lineCount.get(o.orderId) ?? 0) > 1)} className="hover:text-blue-600 hover:underline" onClick={hideHover}>
                       {o.orderId}
                     </Link>
                   </TableCell>

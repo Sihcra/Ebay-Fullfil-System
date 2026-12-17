@@ -46,3 +46,7 @@ export function driveThumb(url: string | null | undefined, width = 400): string 
   const id = url?.match(/\/file\/d\/([\w-]+)/)?.[1] ?? url?.match(/[?&]id=([\w-]+)/)?.[1]
   return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w${width}` : null
 }
+
+/** Link to an order: /orders/{eBay order ID}, plus ?item= only when the order has more than one line. */
+export const orderHref = (orderId: string, itemNumber: string, multi: boolean) =>
+  `/orders/${encodeURIComponent(orderId)}${multi ? `?item=${encodeURIComponent(itemNumber)}` : ""}`
