@@ -118,6 +118,31 @@ export function listOrders(): OrderView[] {
 export const listDesigns = () =>
   all<DesignFiles & { item_number: string; title: string | null }>("SELECT * FROM designs ORDER BY item_number")
 
+export type DesignListRow = DesignFiles & { item_number: string; title: string | null; color: string | null }
+
+/** One page of the design catalog, searched by item number, name or color. */
+export function searchDesigns(q: string, page: number, pageSize = 50): { rows: DesignListRow[]; total: number } {
+  const like = `%${q.trim().replace(/[!%_]/g, (c) => "!" + c)}%`
+  const where = q.trim() ? "WHERE item_number LIKE ? ESCAPE '!' OR title LIKE ? ESCAPE '!' OR color LIKE ? ESCAPE '!'" : ""
+  const params = q.trim() ? [like, like, like] : []
+  const total = all<{ n: number }>(`SELECT COUNT(*) AS n FROM designs ${where}`, ...params)[0].n
+  const offset = (Math.max(1, page) - 1) * pageSize
+  const rows = all<DesignListRow>(`SELECT * FROM designs ${where} ORDER BY item_number LIMIT ? OFFSET ?`, ...params, pageSize, offset)
+  // node:sqlite rows have a null prototype, which React cannot pass to a client component.
+  return {
+    rows: rows.map((d) => ({
+      item_number: d.item_number,
+      title: d.title,
+      color: d.color,
+      front_url: d.front_url,
+      back_url: d.back_url,
+      mockup_front_url: d.mockup_front_url,
+      mockup_back_url: d.mockup_back_url,
+    })),
+    total,
+  }
+}
+
 export const listSkus = () =>
   all<{ key: string; label: string; sku: string; line: string }>("SELECT * FROM sku_map ORDER BY label")
 

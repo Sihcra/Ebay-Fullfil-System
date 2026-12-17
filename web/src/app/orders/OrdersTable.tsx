@@ -31,6 +31,9 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
   const [status, setStatus] = useState(initialStatus)
   const [store, setStore] = useState("")
   const [q, setQ] = useState("")
+  const [sort, setSort] = useState<"newest" | "oldest">("newest")
+  const [pageSize, setPageSize] = useState(50)
+  const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const router = useRouter()
   const [hover, setHover] = useState<HoverState | null>(null)
@@ -44,15 +47,26 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
     setHover(null)
   }
 
-  const rows = useMemo(() => {
+  const filtered = useMemo(() => {
     const s = q.trim().toLowerCase()
-    return orders.filter(
-      (o) =>
-        (!status || o.status === status) &&
-        (!store || o.store === store) &&
-        (!s || [o.orderId, o.itemNumber, o.customer, o.sku ?? ""].some((v) => v.toLowerCase().includes(s))),
-    )
-  }, [orders, status, store, q])
+    const dir = sort === "newest" ? -1 : 1
+    return orders
+      .filter(
+        (o) =>
+          (!status || o.status === status) &&
+          (!store || o.store === store) &&
+          (!s || [o.orderId, o.itemNumber, o.customer, o.sku ?? ""].some((v) => v.toLowerCase().includes(s))),
+      )
+      .sort((a, b) => dir * (a.date.localeCompare(b.date) || a.id - b.id))
+  }, [orders, status, store, q, sort])
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const rows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  // Any change to the filters starts again from the first page.
+  const resetPage = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v)
+    setPage(1)
+  }
 
   const toggle = (id: number) =>
     setSelected((prev) => {
@@ -62,6 +76,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
       return next
     })
   const allChecked = rows.length > 0 && rows.every((r) => selected.has(r.id))
+  const allFilteredChecked = filtered.length > 0 && filtered.every((r) => selected.has(r.id))
 
   return (
     <Card className="p-0">
@@ -72,9 +87,9 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
           aria-label="Tìm đơn"
           className="w-72"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => resetPage(setQ)(e.target.value)}
         />
-        <SelectNative aria-label="Lọc trạng thái" className="w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <SelectNative aria-label="Lọc trạng thái" className="w-44" value={status} onChange={(e) => resetPage(setStatus)(e.target.value)}>
           <option value="">Mọi trạng thái</option>
           {(Object.keys(statusLabel) as OrderStatus[]).map((s) => (
             <option key={s} value={s}>
@@ -82,11 +97,20 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
             </option>
           ))}
         </SelectNative>
-        <SelectNative aria-label="Lọc store" className="w-36" value={store} onChange={(e) => setStore(e.target.value)}>
+        <SelectNative aria-label="Lọc store" className="w-36" value={store} onChange={(e) => resetPage(setStore)(e.target.value)}>
           <option value="">Mọi store</option>
           {stores.map((s) => (
             <option key={s}>{s}</option>
           ))}
+        </SelectNative>
+        <SelectNative
+          aria-label="Sắp xếp theo ngày"
+          className="w-36"
+          value={sort}
+          onChange={(e) => resetPage(setSort)(e.target.value as "newest" | "oldest")}
+        >
+          <option value="newest">Mới nhất trước</option>
+          <option value="oldest">Cũ nhất trước</option>
         </SelectNative>
         <div className="ml-auto flex gap-2">
           <Button
@@ -153,6 +177,14 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
         </p>
       )}
 
+      {allChecked && !allFilteredChecked && (
+        <p className="border-b border-gray-200 bg-blue-50 px-4 py-2 text-sm text-gray-700">
+          Đã chọn {rows.length} đơn ở trang này.{" "}
+          <button type="button" className="font-medium text-blue-600 hover:underline" onClick={() => setSelected(new Set(filtered.map((r) => r.id)))}>
+            Chọn tất cả {filtered.length} đơn khớp bộ lọc
+          </button>
+        </p>
+      )}
       <TableRoot>
         <Table>
           <TableHead>
@@ -163,8 +195,16 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                   className="size-4 accent-blue-600"
                   aria-label="Chọn tất cả"
                   checked={allChecked}
+                  title="Chọn hoặc bỏ chọn các đơn ở trang này"
                   onChange={() =>
-                    setSelected(allChecked ? new Set() : new Set(rows.map((r) => r.id)))
+                    setSelected((prev) => {
+                      const next = new Set(prev)
+                      for (const r of rows) {
+                        if (allChecked) next.delete(r.id)
+                        else next.add(r.id)
+                      }
+                      return next
+                    })
                   }
                 />
               </TableHeaderCell>
@@ -251,6 +291,43 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
           </TableBody>
         </Table>
       </TableRoot>
+      <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-600">
+        <span>
+          {filtered.length === 0
+            ? "0 đơn"
+            : `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, filtered.length)} / ${filtered.length} đơn`}
+          {selected.size > 0 && ` · đã chọn ${selected.size}`}
+        </span>
+        <SelectNative
+          aria-label="Số đơn mỗi trang"
+          className="w-32"
+          value={pageSize}
+          onChange={(e) => resetPage(setPageSize)(Number(e.target.value))}
+        >
+          {[25, 50, 100, 200].map((n) => (
+            <option key={n} value={n}>
+              {n} / trang
+            </option>
+          ))}
+        </SelectNative>
+        <div className="ml-auto flex items-center gap-2">
+          <Button variant="secondary" disabled={currentPage <= 1} onClick={() => setPage(1)}>
+            Đầu
+          </Button>
+          <Button variant="secondary" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+            Trước
+          </Button>
+          <span className="tabular-nums">
+            Trang {currentPage} / {pageCount}
+          </span>
+          <Button variant="secondary" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>
+            Sau
+          </Button>
+          <Button variant="secondary" disabled={currentPage >= pageCount} onClick={() => setPage(pageCount)}>
+            Cuối
+          </Button>
+        </div>
+      </div>
       {hover && <OrderHoverCard state={hover} />}
     </Card>
   )
