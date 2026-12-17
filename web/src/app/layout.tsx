@@ -17,7 +17,15 @@ export const instant = false
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection()
   return (
-    <html lang="vi" className={`${geist.variable} h-full antialiased`}>
+    <html lang="vi" className={`${geist.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Set the theme before first paint so the page never flashes the wrong one. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="flex min-h-full bg-gray-50 text-gray-900">
         <Sidebar />
         <main className="min-w-0 flex-1 px-8 py-8 lg:px-10">{children}</main>

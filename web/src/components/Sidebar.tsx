@@ -6,9 +6,11 @@ import {
   RiDashboardLine,
   RiFileDownloadLine,
   RiImageLine,
+  RiMoonLine,
   RiPriceTag3Line,
   RiSettings3Line,
   RiShoppingBag3Line,
+  RiSunLine,
   RiTruckLine,
 } from "@remixicon/react"
 import { cx } from "@/lib/cx"
@@ -27,7 +29,7 @@ const nav = [
 export function Sidebar() {
   const pathname = usePathname()
   return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-gray-950 px-3 py-5 text-gray-300">
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-white/5 bg-gray-950 px-3 py-5 text-gray-300">
       <div className="mb-8 flex items-center gap-3 px-2">
         <span className="flex size-9 items-center justify-center rounded-lg bg-linear-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-900/40">
           <RiShoppingBag3Line className="size-5" aria-hidden="true" />
@@ -36,6 +38,22 @@ export function Sidebar() {
           <p className="text-sm font-semibold text-white">Fulfill eBay</p>
           <p className="text-xs text-gray-400">eBay → Mango</p>
         </div>
+        <button
+          type="button"
+          aria-label="Đổi giao diện sáng / tối"
+          title="Đổi giao diện sáng / tối"
+          className={cx(
+            "ml-auto flex size-9 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors duration-150 hover:bg-white/10 hover:text-white",
+            focusRing,
+          )}
+          onClick={() => {
+            const dark = document.documentElement.classList.toggle("dark")
+            localStorage.setItem("theme", dark ? "dark" : "light")
+          }}
+        >
+          <RiMoonLine className="size-[18px] theme-dark:hidden" aria-hidden="true" />
+          <RiSunLine className="hidden size-[18px] theme-dark:block" aria-hidden="true" />
+        </button>
       </div>
       <p className="mb-2 px-2 text-[11px] font-medium uppercase tracking-wider text-gray-500">Menu</p>
       <nav aria-label="Điều hướng chính">

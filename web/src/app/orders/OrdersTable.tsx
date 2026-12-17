@@ -24,7 +24,7 @@ import { checkMangoAction, exportOrdersAction, pullOrdersAction } from "./action
 import { hoverPosition, OrderHoverCard, type HoverState } from "./OrderHoverCard"
 
 // Compact, borderless-looking selects so the filter row reads as one quiet strip.
-const filterSelect = "w-auto border-transparent bg-gray-100 py-1.5 text-xs shadow-none hover:bg-gray-200/70 sm:text-xs"
+const filterSelect = "w-auto border-gray-200 bg-gray-50 py-1.5 text-xs shadow-none hover:bg-gray-100 sm:text-xs"
 
 export function OrdersTable({
   orders,
