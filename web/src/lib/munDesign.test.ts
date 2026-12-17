@@ -9,7 +9,15 @@ test("parses item number, print size and color from the end of a Mun title", () 
     color: "ASH",
   })
   assert.deepEqual(parseMunTitle("Knicks crewneck 147722406020-l-S ASH "), { item_number: "147722406020", print: "L", color: "S ASH" })
+  assert.deepEqual(parseMunTitle("Dolphins Sweatshirt 407399896815-S-s ash"), { item_number: "407399896815", print: "S", color: "s ash" })
   assert.equal(parseMunTitle("Logo design for a shop"), null)
+  assert.equal(parseMunTitle("Ugly Christmas Sweatshirt S-6XL"), null)
+})
+
+test("older titles: item-color is a normal print, itemL-color a large one", () => {
+  assert.deepEqual(parseMunTitle("Metallica Cotton T-shirt S - 5XL 407286814860L-black"), { item_number: "407286814860", print: "L", color: "black" })
+  assert.deepEqual(parseMunTitle("Ghost Unisex T-shirt 820195365171-Black"), { item_number: "820195365171", print: "S", color: "Black" })
+  assert.deepEqual(parseMunTitle("Taz Ash Sweatshirt 920129623599-S ash"), { item_number: "920129623599", print: "S", color: "S ash" })
 })
 
 const folder: DriveFile[] = [

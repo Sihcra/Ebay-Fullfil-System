@@ -4,13 +4,18 @@
 /** "San Diego Chargers ... T shirt 840196127551-S-ASH" -> item, print size, shirt color. */
 export type MunTitle = { item_number: string; print: "S" | "L"; color: string }
 
+/**
+ * Current titles end with "<item number>-<S|L>-<color>": S normal print, L large print.
+ * Older tasks wrote "<item number>-<color>" (normal) or "<item number>L-<color>" (large).
+ * A color like "s ash" is a sweatshirt color, the same way ITEM writes "S ASH".
+ */
 export function parseMunTitle(title: string): MunTitle | null {
-  // The item number, then S (normal print) or L (large print), then the color, at the end of the title.
-  const m = title.trim().match(/(\d{9,15})\s*-\s*([SL])\s*-\s*(.+)$/i)
-  if (!m) return null
-  const color = m[3].trim()
-  if (!color) return null
-  return { item_number: m[1], print: m[2].toUpperCase() as "S" | "L", color }
+  const t = title.trim()
+  const current = t.match(/(\d{9,15})\s*-\s*([SL])\s*-\s*(\S.*)$/i)
+  if (current) return { item_number: current[1], print: current[2].toUpperCase() as "S" | "L", color: current[3].trim() }
+  const older = t.match(/(\d{9,15})(L?)\s*-\s*([A-Za-z].*)$/i)
+  if (older) return { item_number: older[1], print: older[2] ? "L" : "S", color: older[3].trim() }
+  return null
 }
 
 export type DriveFile = { id: string; name: string; mimeType: string; width?: number; height?: number }
