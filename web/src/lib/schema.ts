@@ -28,6 +28,12 @@ CREATE TABLE IF NOT EXISTS orders (
   mockup_front_url TEXT, mockup_back_url TEXT,
   status TEXT NOT NULL DEFAULT 'new',
   tracking TEXT,
+  store TEXT,                     -- "Profile" column of the order sheet
+  title TEXT,                     -- eBay item title
+  transaction_id TEXT,
+  ship_service TEXT,
+  sheet_row INTEGER,              -- row in the sheet, for writing tracking back
+  sheet_status TEXT,              -- "TRẠNG THÁI" column as last pulled
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (source_id, order_id, item_number, line_no)
 );
@@ -67,7 +73,18 @@ export function openDb(file: string): DatabaseSync {
   const conn = new DatabaseSync(file)
   conn.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
   conn.exec(SCHEMA)
+  addMissingColumns(conn, "orders", {
+    store: "TEXT", title: "TEXT", transaction_id: "TEXT", ship_service: "TEXT", sheet_row: "INTEGER", sheet_status: "TEXT",
+  })
   return conn
+}
+
+// CREATE TABLE IF NOT EXISTS leaves older databases as they were; add columns added since.
+function addMissingColumns(conn: DatabaseSync, table: string, cols: Record<string, string>) {
+  const have = new Set((conn.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name))
+  for (const [name, type] of Object.entries(cols)) {
+    if (!have.has(name)) conn.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
+  }
 }
 
 // One local SQLite file. Holds customer data: /data is git-ignored.

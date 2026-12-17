@@ -1,0 +1,100 @@
+import "server-only"
+import { db } from "./db.ts"
+import { parseOrderSheet } from "./orderSheet.ts"
+import { readTab, spreadsheetIdFrom, spreadsheetInfo } from "./sheets.ts"
+
+export type PullResult =
+  | { ok: true; added: number; updated: number; skipped: number; sources: number }
+  | { ok: false; error: string }
+
+type Source = { id: number; name: string; spreadsheet_id: string; tab: string }
+
+/** Read one sheet source and add its new orders. Existing orders keep the app's own edits. */
+async function pullSource(src: Source) {
+  const { orders, skipped } = parseOrderSheet(await readTab(src.spreadsheet_id, src.tab))
+  const conn = db()
+  const insert = conn.prepare(
+    `INSERT INTO orders (source_id, order_id, item_number, line_no, transaction_id, store, title, order_date,
+       first_name, last_name, phone, address1, address2, city, state, zip, country, color, size, quantity,
+       ship_service, tracking, sheet_row, sheet_status, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (source_id, order_id, item_number, line_no) DO NOTHING`,
+  )
+  // Only fields the sheet owns are refreshed. Tracking found in the sheet settles the order.
+  const refresh = conn.prepare(
+    `UPDATE orders SET sheet_row = ?, sheet_status = ?, ship_service = ?,
+       tracking = COALESCE(tracking, ?),
+       status = CASE WHEN ? IS NOT NULL AND tracking IS NULL THEN 'synced' ELSE status END
+     WHERE source_id = ? AND order_id = ? AND item_number = ? AND line_no = ?`,
+  )
+  let added = 0
+  let updated = 0
+  conn.exec("BEGIN")
+  try {
+    for (const o of orders) {
+      const r = insert.run(src.id, o.orderId, o.itemNumber, o.lineNo, o.transactionId, o.store, o.title, o.orderDate,
+        o.firstName, o.lastName, o.phone, o.address1, o.address2, o.city, o.state, o.zip, o.country, o.color, o.size,
+        o.quantity, o.shipService, o.tracking, o.sheetRow, o.sheetStatus, o.status)
+      if (r.changes > 0) {
+        added++
+      } else {
+        refresh.run(o.sheetRow, o.sheetStatus, o.shipService, o.tracking, o.tracking, src.id, o.orderId, o.itemNumber, o.lineNo)
+        updated++
+      }
+    }
+    conn.prepare("UPDATE sheet_sources SET last_sync = datetime('now', 'localtime') WHERE id = ?").run(src.id)
+    conn.exec("COMMIT")
+  } catch (e) {
+    conn.exec("ROLLBACK")
+    throw e
+  }
+  return { added, updated, skipped }
+}
+
+export async function pullAllSources(): Promise<PullResult> {
+  const sources = db().prepare("SELECT id, name, spreadsheet_id, tab FROM sheet_sources ORDER BY id").all() as Source[]
+  if (sources.length === 0) return { ok: false, error: "Chưa có file sheet nào. Thêm link sheet ở trang Cài đặt." }
+  const total = { added: 0, updated: 0, skipped: 0 }
+  for (const src of sources) {
+    try {
+      const r = await pullSource(src)
+      total.added += r.added
+      total.updated += r.updated
+      total.skipped += r.skipped
+    } catch (e) {
+      return { ok: false, error: `Sheet "${src.name}": ${(e as Error).message}` }
+    }
+  }
+  return { ok: true, ...total, sources: sources.length }
+}
+
+export type AddSourceResult = { ok: true; name: string } | { ok: false; error: string }
+
+/** Register a sheet after checking the service account can open it and the tab exists. */
+export async function addSource(link: string, tab: string): Promise<AddSourceResult> {
+  const id = spreadsheetIdFrom(link)
+  if (!id) return { ok: false, error: "Link không phải link Google Sheet." }
+  const tabName = tab.trim() || "Orders"
+  try {
+    const info = await spreadsheetInfo(id)
+    if (!info.tabs.some((t) => t.title === tabName)) {
+      return { ok: false, error: `Không có tab "${tabName}". Các tab: ${info.tabs.map((t) => t.title).join(", ")}` }
+    }
+    db()
+      .prepare(
+        `INSERT INTO sheet_sources (name, spreadsheet_id, tab) VALUES (?, ?, ?)
+         ON CONFLICT (spreadsheet_id) DO UPDATE SET name = excluded.name, tab = excluded.tab`,
+      )
+      .run(info.title, id, tabName)
+    return { ok: true, name: info.title }
+  } catch (e) {
+    return { ok: false, error: (e as Error).message }
+  }
+}
+
+export function removeSource(id: number) {
+  const { n } = db().prepare("SELECT COUNT(*) AS n FROM orders WHERE source_id = ?").get(id) as { n: number }
+  if (n > 0) return { ok: false as const, error: `Sheet này đã có ${n} đơn trong app, không xóa được.` }
+  db().prepare("DELETE FROM sheet_sources WHERE id = ?").run(id)
+  return { ok: true as const }
+}

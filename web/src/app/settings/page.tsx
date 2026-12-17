@@ -1,29 +1,25 @@
 import { DataTable } from "@/components/DataTable"
 import { PageHeader } from "@/components/Sidebar"
-import { Button } from "@/components/tremor/Button"
 import { Card } from "@/components/tremor/Card"
 import { Input } from "@/components/tremor/Input"
 import { SelectNative } from "@/components/tremor/SelectNative"
 import { listSources } from "@/lib/repo"
+import { serviceAccountEmail } from "@/lib/sheets"
+import { AddSourceForm } from "./AddSourceForm"
 
 export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Cài đặt" description="Nguồn đơn, kết nối Google và Mango." />
 
-      <h2 className="mb-3 text-sm font-medium text-gray-900">File sheet đơn theo store</h2>
+      <h2 className="mb-3 text-sm font-medium text-gray-900">File sheet đơn</h2>
       <DataTable
         rows={listSources()}
         rowKey={(s) => s.name}
-        toolbar={
-          <>
-            <Input placeholder="Tên store" aria-label="Tên store" className="w-40" />
-            <Input placeholder="Link Google Sheet" aria-label="Link Google Sheet" className="w-96" />
-            <Button disabled title="Chức năng sẽ làm sau">Thêm file</Button>
-          </>
-        }
+        toolbar={<AddSourceForm />}
         columns={[
-          { label: "Store", cell: (s) => s.name },
+          { label: "File", cell: (s) => s.name },
+          { label: "Tab", cell: (s) => s.tab },
           {
             label: "Link",
             cell: (s) => (
@@ -43,7 +39,7 @@ export default function SettingsPage() {
           <p className="mt-1 text-sm text-gray-500">
             Share các file sheet cho email robot này với quyền Editor để hệ thống đọc đơn và ghi tracking.
           </p>
-          <Input className="mt-4" readOnly value="Chưa cấu hình" aria-label="Email service account" />
+          <Input className="mt-4" readOnly value={serviceAccountEmail() ?? "Chưa có file secrets/google.json"} aria-label="Email service account" />
         </Card>
         <Card>
           <h2 className="text-sm font-medium text-gray-900">Mango</h2>

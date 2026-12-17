@@ -17,11 +17,12 @@ import {
 } from "@/components/tremor/Table"
 import type { OrderView } from "@/lib/repo"
 import { statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
-import { exportOrdersAction } from "./actions"
+import { exportOrdersAction, pullOrdersAction } from "./actions"
 
 export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; initialStatus: string }) {
   const stores = useMemo(() => [...new Set(orders.map((o) => o.store))], [orders])
   const [pending, startTransition] = useTransition()
+  const [pulling, startPull] = useTransition()
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [status, setStatus] = useState(initialStatus)
   const [store, setStore] = useState("")
@@ -73,7 +74,21 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
           ))}
         </SelectNative>
         <div className="ml-auto flex gap-2">
-          <Button variant="secondary" disabled title="Chức năng sẽ làm sau">
+          <Button
+            variant="secondary"
+            isLoading={pulling}
+            loadingText="Đang kéo đơn..."
+            onClick={() =>
+              startPull(async () => {
+                const res = await pullOrdersAction()
+                setMessage(
+                  res.ok
+                    ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}.` }
+                    : { ok: false, text: res.error },
+                )
+              })
+            }
+          >
             Kéo đơn từ sheet
           </Button>
           <Button
@@ -160,13 +175,17 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                   <TableCell>{o.date}</TableCell>
                   <TableCell>{o.store}</TableCell>
                   <TableCell>{o.customer}</TableCell>
-                  <TableCell>
-                    {o.style} · {o.color} · {o.size}
+                  <TableCell className="max-w-64 truncate" title={o.title}>
+                    {[o.style, o.color ?? "", o.size].filter(Boolean).join(" · ") || "Chưa rõ"}
+                    {o.title && <span className="block truncate text-xs text-gray-500">{o.title}</span>}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{o.quantity}</TableCell>
                   <TableCell className="font-mono text-xs">{o.sku ?? <span className="text-red-600">Chưa có</span>}</TableCell>
                   <TableCell>{o.productionConfig === "large" ? "Lớn" : "Thường"}</TableCell>
-                  <TableCell className="font-mono text-xs">{o.tracking ?? <span className="text-gray-500">Chưa có</span>}</TableCell>
+                  <TableCell className="font-mono text-xs" title={o.sheetStatus}>
+                    {o.tracking ?? <span className="text-gray-500">Chưa có</span>}
+                    {o.sheetStatus && <span className="block max-w-48 truncate font-sans text-gray-500">{o.sheetStatus}</span>}
+                  </TableCell>
                 </TableRow>
               )
             })}

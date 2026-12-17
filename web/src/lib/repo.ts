@@ -10,6 +10,9 @@ type OrderRow = DesignFiles & {
   item_number: string
   order_date: string | null
   store: string | null
+  source_name: string | null
+  title: string | null
+  sheet_status: string | null
   first_name: string | null
   last_name: string | null
   address1: string | null
@@ -35,6 +38,8 @@ export type OrderView = {
   itemNumber: string
   date: string
   store: string
+  title: string
+  sheetStatus: string
   customer: string
   style: string
   color: string
@@ -56,7 +61,7 @@ function resolvedOrders() {
   )
   const skuMap = new Map(all<{ key: string; sku: string }>("SELECT key, sku FROM sku_map").map((s) => [s.key, s.sku]))
   const rows = all<OrderRow>(
-    `SELECT o.*, s.name AS store FROM orders o LEFT JOIN sheet_sources s ON s.id = o.source_id
+    `SELECT o.*, s.name AS source_name FROM orders o LEFT JOIN sheet_sources s ON s.id = o.source_id
      ORDER BY o.order_date DESC, o.id DESC`,
   )
   return rows.map((row) => ({ row, r: resolveOrder(row, designs, skuMap) }))
@@ -68,7 +73,9 @@ export function listOrders(): OrderView[] {
     orderId: row.order_id,
     itemNumber: row.item_number,
     date: row.order_date ?? "",
-    store: row.store ?? "",
+    store: row.store ?? row.source_name ?? "",
+    title: row.title ?? "",
+    sheetStatus: row.sheet_status ?? "",
     customer: [row.first_name, row.last_name].filter(Boolean).join(" "),
     style: row.style ?? "",
     color: row.color ?? "",

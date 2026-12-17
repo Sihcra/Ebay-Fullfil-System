@@ -1,0 +1,108 @@
+// Google Sheets REST client signed with a service account key (no extra dependency).
+// No "server-only" import so scripts can use it too; it reads a secret file, so never import it from client code.
+import { createSign } from "node:crypto"
+import { readFileSync } from "node:fs"
+import path from "node:path"
+
+type ServiceAccount = { client_email: string; private_key: string; token_uri?: string }
+
+export const GOOGLE_KEY_PATH =
+  process.env.GOOGLE_KEY_PATH ?? path.join(process.cwd(), "secrets", "google.json")
+
+const SCOPE = "https://www.googleapis.com/auth/spreadsheets"
+const API = "https://sheets.googleapis.com/v4/spreadsheets"
+
+let cached: { token: string; exp: number } | null = null
+
+function loadKey(): ServiceAccount {
+  let raw: string
+  try {
+    raw = readFileSync(GOOGLE_KEY_PATH, "utf8")
+  } catch {
+    throw new Error(`Không tìm thấy file khóa Google ở ${GOOGLE_KEY_PATH}`)
+  }
+  const key = JSON.parse(raw) as ServiceAccount
+  if (!key.client_email || !key.private_key) throw new Error("File khóa Google không phải khóa service account.")
+  return key
+}
+
+/** Email the sheets must be shared with, or null when no key is set up. */
+export function serviceAccountEmail(): string | null {
+  try {
+    return loadKey().client_email
+  } catch {
+    return null
+  }
+}
+
+const b64url = (s: string | Buffer) => Buffer.from(s).toString("base64url")
+
+async function accessToken(): Promise<string> {
+  const now = Math.floor(Date.now() / 1000)
+  if (cached && cached.exp - 60 > now) return cached.token
+  const key = loadKey()
+  const tokenUri = key.token_uri ?? "https://oauth2.googleapis.com/token"
+  const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }))
+  const claims = b64url(JSON.stringify({ iss: key.client_email, scope: SCOPE, aud: tokenUri, iat: now, exp: now + 3600 }))
+  const sig = createSign("RSA-SHA256").update(`${head}.${claims}`).sign(key.private_key)
+  const res = await fetch(tokenUri, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: `${head}.${claims}.${b64url(sig)}`,
+    }),
+  })
+  const body = (await res.json()) as { access_token?: string; expires_in?: number; error_description?: string }
+  if (!res.ok || !body.access_token) throw new Error(`Google từ chối khóa: ${body.error_description ?? res.status}`)
+  cached = { token: body.access_token, exp: now + (body.expires_in ?? 3600) }
+  return cached.token
+}
+
+async function call<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { authorization: `Bearer ${await accessToken()}`, "content-type": "application/json", ...init?.headers },
+  })
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null
+    const msg = err?.error?.message ?? res.statusText
+    if (res.status === 403 || res.status === 404) {
+      throw new Error(`Không mở được sheet (${res.status}). Hãy share sheet cho ${serviceAccountEmail()} với quyền Editor. Chi tiết: ${msg}`)
+    }
+    throw new Error(`Google Sheets lỗi ${res.status}: ${msg}`)
+  }
+  return (await res.json()) as T
+}
+
+/** "https://docs.google.com/spreadsheets/d/<id>/edit..." or a bare id -> id. */
+export function spreadsheetIdFrom(input: string): string | null {
+  const m = input.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/)
+  if (m) return m[1]
+  return /^[a-zA-Z0-9_-]{20,}$/.test(input.trim()) ? input.trim() : null
+}
+
+const quoteTab = (tab: string) => `'${tab.replace(/'/g, "''")}'`
+
+export async function spreadsheetInfo(id: string) {
+  const r = await call<{ properties: { title: string }; sheets: { properties: { title: string; gridProperties: { rowCount: number; columnCount: number } } }[] }>(
+    `${API}/${id}?fields=properties.title,sheets.properties(title,gridProperties)`,
+  )
+  return { title: r.properties.title, tabs: r.sheets.map((s) => s.properties) }
+}
+
+/** All values of a tab (or A1 range inside it) as strings, formatted as shown in the sheet. */
+export async function readTab(id: string, tab: string, range = ""): Promise<string[][]> {
+  const a1 = encodeURIComponent(range ? `${quoteTab(tab)}!${range}` : quoteTab(tab))
+  const r = await call<{ values?: string[][] }>(`${API}/${id}/values/${a1}?valueRenderOption=FORMATTED_VALUE`)
+  return r.values ?? []
+}
+
+/** Write one cell, e.g. a tracking number. `cell` is A1 like "Q12". */
+export async function writeCell(id: string, tab: string, cell: string, value: string): Promise<void> {
+  const a1 = encodeURIComponent(`${quoteTab(tab)}!${cell}`)
+  await call(`${API}/${id}/values/${a1}?valueInputOption=RAW`, {
+    method: "PUT",
+    body: JSON.stringify({ values: [[value]] }),
+  })
+}
