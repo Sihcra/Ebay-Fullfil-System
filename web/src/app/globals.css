@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+/* Light-only for now: dark: variants apply only under a .dark class, not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}

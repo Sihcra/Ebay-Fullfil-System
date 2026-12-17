@@ -1,0 +1,164 @@
+import "server-only"
+import { toMangoCsv, type MangoRow } from "./csv.ts"
+import { db } from "./db.ts"
+import { resolveOrder, type DesignFiles } from "./match.ts"
+import type { OrderStatus } from "./status.ts"
+
+type OrderRow = DesignFiles & {
+  id: number
+  order_id: string
+  item_number: string
+  order_date: string | null
+  store: string | null
+  first_name: string | null
+  last_name: string | null
+  address1: string | null
+  address2: string | null
+  city: string | null
+  state: string | null
+  zip: string | null
+  country: string | null
+  phone: string | null
+  style: string | null
+  color: string | null
+  size: string | null
+  quantity: number
+  sku: string | null
+  production_config: string
+  status: string
+  tracking: string | null
+}
+
+export type OrderView = {
+  id: number
+  orderId: string
+  itemNumber: string
+  date: string
+  store: string
+  customer: string
+  style: string
+  color: string
+  size: string
+  quantity: number
+  sku: string | null
+  productionConfig: string
+  country: string
+  status: OrderStatus
+  tracking: string | null
+}
+
+const all = <T,>(sql: string, ...params: (string | number | null)[]) =>
+  db().prepare(sql).all(...params) as unknown as T[]
+
+function resolvedOrders() {
+  const designs = new Map(
+    all<DesignFiles & { item_number: string }>("SELECT * FROM designs").map((d) => [d.item_number, d]),
+  )
+  const skuMap = new Map(all<{ key: string; sku: string }>("SELECT key, sku FROM sku_map").map((s) => [s.key, s.sku]))
+  const rows = all<OrderRow>(
+    `SELECT o.*, s.name AS store FROM orders o LEFT JOIN sheet_sources s ON s.id = o.source_id
+     ORDER BY o.order_date DESC, o.id DESC`,
+  )
+  return rows.map((row) => ({ row, r: resolveOrder(row, designs, skuMap) }))
+}
+
+export function listOrders(): OrderView[] {
+  return resolvedOrders().map(({ row, r }) => ({
+    id: row.id,
+    orderId: row.order_id,
+    itemNumber: row.item_number,
+    date: row.order_date ?? "",
+    store: row.store ?? "",
+    customer: [row.first_name, row.last_name].filter(Boolean).join(" "),
+    style: row.style ?? "",
+    color: row.color ?? "",
+    size: row.size ?? "",
+    quantity: row.quantity,
+    sku: r.sku,
+    productionConfig: row.production_config,
+    country: row.country ?? "",
+    status: r.status as OrderStatus,
+    tracking: row.tracking,
+  }))
+}
+
+export const listDesigns = () =>
+  all<DesignFiles & { item_number: string; title: string | null }>("SELECT * FROM designs ORDER BY item_number")
+
+export const listSkus = () =>
+  all<{ key: string; label: string; sku: string; line: string }>("SELECT * FROM sku_map ORDER BY label")
+
+export const listSources = () =>
+  all<{ id: number; name: string; spreadsheet_id: string; tab: string; last_sync: string | null; rows: number }>(
+    `SELECT s.*, (SELECT COUNT(*) FROM orders o WHERE o.source_id = s.id) AS rows FROM sheet_sources s ORDER BY s.name`,
+  )
+
+export const listExports = () =>
+  all<{ id: number; created_at: string; line: string; file_name: string; orders: number }>(
+    `SELECT e.id, e.created_at, e.line, e.file_name, COUNT(i.order_row_id) AS orders
+     FROM exports e LEFT JOIN export_items i ON i.export_id = e.id GROUP BY e.id ORDER BY e.id DESC`,
+  )
+
+export function getExportCsv(id: number) {
+  return db().prepare("SELECT file_name, csv FROM exports WHERE id = ?").get(id) as
+    | { file_name: string; csv: string }
+    | undefined
+}
+
+export type ExportResult = { ok: true; id: number; count: number } | { ok: false; error: string }
+
+/** Build a Mango CSV for the given order rows and mark them exported. Re-export is allowed. */
+export function createExport(ids: number[], line = "FASTUS"): ExportResult {
+  const wanted = new Set(ids)
+  const picked = resolvedOrders().filter(({ row }) => wanted.has(row.id))
+  if (picked.length === 0) return { ok: false, error: "Chưa chọn đơn nào." }
+
+  const blocked = picked.filter(({ r }) => !r.sku || (!r.front_url && !r.back_url))
+  if (blocked.length > 0) {
+    return {
+      ok: false,
+      error: `${blocked.length} đơn còn thiếu design hoặc SKU: ${blocked.map(({ row }) => row.order_id).join(", ")}`,
+    }
+  }
+
+  const rows: MangoRow[] = picked.map(({ row, r }) => ({
+    order_id: row.order_id,
+    sku: r.sku,
+    first_name: row.first_name,
+    last_name: row.last_name,
+    address_line_1: row.address1,
+    address_line_2: row.address2,
+    city: row.city,
+    state: row.state,
+    zip: row.zip,
+    country: row.country,
+    phone: row.phone,
+    quantity: row.quantity,
+    production_config: row.production_config,
+    front_url: r.front_url,
+    mockup_front_url: r.mockup_front_url,
+    back_url: r.back_url,
+    mockup_back_url: r.mockup_back_url,
+  }))
+
+  const fileName = `mango-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.csv`
+  const conn = db()
+  conn.exec("BEGIN")
+  try {
+    const { lastInsertRowid } = conn
+      .prepare("INSERT INTO exports (line, file_name, csv) VALUES (?, ?, ?)")
+      .run(line, fileName, toMangoCsv(rows))
+    const id = Number(lastInsertRowid)
+    const addItem = conn.prepare("INSERT INTO export_items (export_id, order_row_id) VALUES (?, ?)")
+    const mark = conn.prepare("UPDATE orders SET status = 'exported' WHERE id = ? AND status NOT IN ('tracking', 'synced')")
+    for (const { row } of picked) {
+      addItem.run(id, row.id)
+      mark.run(row.id)
+    }
+    conn.exec("COMMIT")
+    return { ok: true, id, count: picked.length }
+  } catch (e) {
+    conn.exec("ROLLBACK")
+    return { ok: false, error: `Không lưu được file xuất: ${(e as Error).message}` }
+  }
+}

@@ -1,0 +1,74 @@
+import { mkdirSync } from "node:fs"
+import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
+
+export const SCHEMA = `
+CREATE TABLE IF NOT EXISTS sheet_sources (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  spreadsheet_id TEXT NOT NULL UNIQUE,
+  tab TEXT NOT NULL DEFAULT 'ORDER',
+  last_sync TEXT
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY,
+  source_id INTEGER REFERENCES sheet_sources(id),
+  order_id TEXT NOT NULL,
+  item_number TEXT NOT NULL,
+  line_no INTEGER NOT NULL DEFAULT 1,
+  order_date TEXT,
+  first_name TEXT, last_name TEXT,
+  address1 TEXT, address2 TEXT, city TEXT, state TEXT, zip TEXT, country TEXT, phone TEXT,
+  style TEXT, color TEXT, size TEXT,
+  quantity INTEGER NOT NULL DEFAULT 1,
+  sku TEXT,                       -- manual override; null = use sku_map
+  production_config TEXT NOT NULL DEFAULT '',
+  front_url TEXT, back_url TEXT,  -- manual override; null = use designs
+  mockup_front_url TEXT, mockup_back_url TEXT,
+  status TEXT NOT NULL DEFAULT 'new',
+  tracking TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (source_id, order_id, item_number, line_no)
+);
+
+CREATE TABLE IF NOT EXISTS designs (
+  item_number TEXT PRIMARY KEY,
+  title TEXT,
+  front_url TEXT, back_url TEXT,
+  mockup_front_url TEXT, mockup_back_url TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sku_map (
+  key TEXT PRIMARY KEY,           -- normalized "color size", see match.ts
+  label TEXT NOT NULL,            -- as written in SizeTT
+  sku TEXT NOT NULL,
+  line TEXT NOT NULL DEFAULT 'FASTUS'
+);
+
+CREATE TABLE IF NOT EXISTS exports (
+  id INTEGER PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  line TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  csv TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS export_items (
+  export_id INTEGER NOT NULL REFERENCES exports(id),
+  order_row_id INTEGER NOT NULL REFERENCES orders(id),
+  PRIMARY KEY (export_id, order_row_id)
+);
+`
+
+/** Open (and create if needed) the SQLite file with the app schema. */
+export function openDb(file: string): DatabaseSync {
+  mkdirSync(path.dirname(file), { recursive: true })
+  const conn = new DatabaseSync(file)
+  conn.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
+  conn.exec(SCHEMA)
+  return conn
+}
+
+// One local SQLite file. Holds customer data: /data is git-ignored.
+export const DB_PATH = process.env.DB_PATH ?? path.join(process.cwd(), "data", "app.db")
