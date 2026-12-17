@@ -4,7 +4,8 @@ import { resolveOrder, skuKey, skuKeyFromLabel, type Design, type DesignFiles } 
 
 const noFiles: DesignFiles = { front_url: null, back_url: null, mockup_front_url: null, mockup_back_url: null }
 const designs = new Map<string, Design>([
-  ["111", { ...noFiles, front_url: "https://drive/front" }],
+  ["111", { ...noFiles, front_url: "https://drive/front", color: "Black" }],
+  ["555", { ...noFiles, front_url: "https://drive/f5" }],
   ["222", { ...noFiles, front_url: "https://drive/f2", color: "S ASH", note: "large" }],
   ["333", { ...noFiles, front_url: "https://drive/f3", color: "Black", note: "IN CANH TAY" }],
   ["444", { ...noFiles, front_url: "https://drive/f4", color: "zip hoodie" }],
@@ -34,7 +35,7 @@ test("missing design wins over missing sku", () => {
 })
 
 test("missing sku when color/size not in map", () => {
-  assert.equal(resolveOrder({ ...base, color: "Purple" }, designs, skuMap).status, "missing_sku")
+  assert.equal(resolveOrder({ ...base, color_manual: "Purple", review_ok: 1 }, designs, skuMap).status, "missing_sku")
   assert.equal(resolveOrder({ ...base, size: null }, designs, skuMap).status, "missing_sku")
 })
 
@@ -84,4 +85,19 @@ test("a person can release an order held for review", () => {
 test("a manual normal print overrides ITEM large", () => {
   const r = resolveOrder({ ...base, item_number: "222", size: "XL", production_config: "normal" }, designs, skuMap)
   assert.equal(r.production_config, "")
+})
+
+test("no ITEM color: held for review with the title color as a suggestion", () => {
+  const r = resolveOrder({ ...base, item_number: "555", color: "Charcoal" }, designs, skuMap)
+  assert.equal(r.status, "review")
+  assert.equal(r.sku, null)
+  assert.equal(r.colorSuggestion, "Charcoal")
+  assert.match(r.review!, /gợi ý: Charcoal/)
+})
+
+test("a color typed on the order is used for the SKU", () => {
+  const r = resolveOrder({ ...base, item_number: "555", color: "Charcoal", color_manual: "Black" }, designs, skuMap)
+  assert.equal(r.color, "Black")
+  assert.equal(r.sku, "5000BK002XL")
+  assert.equal(r.status, "ready")
 })

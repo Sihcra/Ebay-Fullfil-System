@@ -80,6 +80,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
           <dl className="divide-y divide-gray-100">
             <Field label="Item number">{row.item_number}</Field>
             <Field label="Màu (ITEM)">{design?.color}</Field>
+            <Field label="Màu nhập tay">{row.color_manual}</Field>
             <Field label="Màu đoán từ tên">{row.color}</Field>
             <Field label="Size">{row.size}</Field>
             <Field label="Số lượng">{row.quantity}</Field>
@@ -165,6 +166,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
             country: row.country ?? "",
             size: row.size ?? "",
             quantity: String(row.quantity),
+            color_manual: row.color_manual ?? "",
             sku: row.sku ?? "",
             production_config: row.production_config ?? "",
             front_url: row.front_url ?? "",
@@ -175,6 +177,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
             review_ok: row.review_ok === 1,
           }}
           fallback={{
+            color_manual: design?.color || (r.colorSuggestion ? `Gợi ý: ${r.colorSuggestion}` : ""),
             sku: r.sku ?? "",
             front_url: design?.front_url ?? "",
             back_url: design?.back_url ?? "",
@@ -182,6 +185,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
             mockup_back_url: design?.mockup_back_url ?? "",
           }}
           canRelease={Boolean(r.review) || row.review_ok === 1}
+          suggestedColor={r.colorSuggestion}
         />
       </Card>
     </>

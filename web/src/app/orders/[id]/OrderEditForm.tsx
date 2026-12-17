@@ -18,6 +18,7 @@ type Values = {
   country: string
   size: string
   quantity: string
+  color_manual: string
   sku: string
   production_config: string
   front_url: string
@@ -48,6 +49,7 @@ const GROUPS: { title: string; fields: { key: TextKey; label: string; wide?: boo
   {
     title: "Sản phẩm",
     fields: [
+      { key: "color_manual", label: "Màu áo (để trống = theo ITEM)" },
       { key: "size", label: "Size" },
       { key: "quantity", label: "Số lượng" },
       { key: "sku", label: "SKU Mango (để trống = theo SizeTT)" },
@@ -69,11 +71,13 @@ export function OrderEditForm({
   initial,
   fallback,
   canRelease,
+  suggestedColor,
 }: {
   id: number
   initial: Values
   fallback: Partial<Record<TextKey, string>>
   canRelease: boolean
+  suggestedColor: string | null // guessed from the eBay title when ITEM has no color
 }) {
   const [values, setValues] = useState(initial)
   const [pending, startTransition] = useTransition()
@@ -108,6 +112,15 @@ export function OrderEditForm({
                   inputMode={f.key === "quantity" ? "numeric" : undefined}
                   onChange={(e) => set(f.key, e.target.value)}
                 />
+                {f.key === "color_manual" && suggestedColor && !values.color_manual && (
+                  <button
+                    type="button"
+                    className="mt-1 text-xs text-blue-600 hover:underline"
+                    onClick={() => set("color_manual", suggestedColor)}
+                  >
+                    Dùng màu gợi ý: {suggestedColor}
+                  </button>
+                )}
               </label>
             ))}
             {g.title === "Sản phẩm" && (

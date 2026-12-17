@@ -48,7 +48,8 @@ export function reviewReason(note: string | null | undefined): string | null {
 
 export type OrderInput = DesignFiles & {
   item_number: string
-  color: string | null
+  color: string | null // guessed from the eBay title, only a suggestion
+  color_manual?: string | null // typed by a person on the order page
   size: string | null
   sku: string | null
   production_config?: string
@@ -61,7 +62,8 @@ export type OrderInput = DesignFiles & {
 export type Resolved = DesignFiles & {
   sku: string | null
   status: string
-  color: string | null // ITEM color, else the color guessed from the eBay title
+  color: string | null // color typed on the order, else the ITEM color
+  colorSuggestion: string | null // color guessed from the eBay title, shown when ITEM has none
   production_config: string
   review: string | null
 }
@@ -83,16 +85,25 @@ export function resolveOrder(
     mockup_front_url: pick("mockup_front_url"),
     mockup_back_url: pick("mockup_back_url"),
   }
-  const color = d?.color?.trim() || order.color
+  // The title guess is never used on its own: a person confirms it by typing the color on the order.
+  const color = order.color_manual?.trim() || d?.color?.trim() || null
+  const colorSuggestion = color ? null : order.color?.trim() || null
   const sku = order.sku || (color && order.size ? skuMap.get(skuKey(color, order.size)) ?? null : null)
-  // Orders Mango rejected wait for a person to read the reason before going out again.
-  const rejected = order.mango_status === "rejected" ? `Mango từ chối${order.mango_note ? `: ${order.mango_note}` : ""}` : null
-  const review = order.review_ok
-    ? null
-    : rejected ??
-    reviewReason(d?.note) ??
-    // A color written in ITEM that SizeTT does not know (zip hoodie, Old Gold...) also needs a person.
-    (!order.sku && d?.color?.trim() && order.size && !sku ? `Màu "${d.color.trim()} ${order.size}" không có trong SizeTT` : null)
+
+  let review: string | null = null
+  if (!order.review_ok) {
+    if (order.mango_status === "rejected") {
+      // Orders Mango rejected wait for a person to read the reason before going out again.
+      review = `Mango từ chối${order.mango_note ? `: ${order.mango_note}` : ""}`
+    } else if (reviewReason(d?.note)) {
+      review = reviewReason(d?.note)
+    } else if (!order.sku && !color) {
+      review = `ITEM không ghi màu${colorSuggestion ? `, gợi ý: ${colorSuggestion}` : ""}`
+    } else if (!order.sku && color && order.size && !sku) {
+      // A color SizeTT does not know (zip hoodie, Old Gold...) also needs a person.
+      review = `Màu "${color} ${order.size}" không có trong SizeTT`
+    }
+  }
 
   let status = order.status
   if (!LOCKED.has(status)) {
@@ -101,7 +112,8 @@ export function resolveOrder(
     else if (!sku) status = "missing_sku"
     else status = "ready"
   }
-  return { ...files, sku, status, color, // "normal" is a manual override of an ITEM "large"; Mango wants an empty value for a normal print.
-    production_config:
-      order.production_config === "normal" ? "" : order.production_config || productionConfigOf(d?.note), review }
+  // "normal" is a manual override of an ITEM "large"; Mango wants an empty value for a normal print.
+  const production_config =
+    order.production_config === "normal" ? "" : order.production_config || productionConfigOf(d?.note)
+  return { ...files, sku, status, color, colorSuggestion, production_config, review }
 }

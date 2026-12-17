@@ -17,6 +17,7 @@ type OrderRow = DesignFiles & {
   mango_note: string | null
   review_ok: number
   note: string | null
+  color_manual: string | null
   mango_checked_at: string | null
   ship_service: string | null
   transaction_id: string | null
@@ -96,7 +97,7 @@ export function listOrders(): OrderView[] {
     mangoStatus: row.mango_status,
     customer: [row.first_name, row.last_name].filter(Boolean).join(" "),
     style: row.style ?? "",
-    color: r.color ?? "",
+    color: r.color ?? (r.colorSuggestion ? `${r.colorSuggestion}?` : ""),
     size: row.size ?? "",
     quantity: row.quantity,
     sku: r.sku,
@@ -145,6 +146,19 @@ export function createExport(ids: number[], line = "FASTUS"): ExportResult {
   const picked = resolvedOrders().filter(({ row }) => wanted.has(row.id))
   if (picked.length === 0) return { ok: false, error: "Chưa chọn đơn nào." }
 
+  // Never send Mango an order it already has: that would print and ship it twice.
+  const done = picked.filter(
+    ({ row, r }) =>
+      ["tracking", "synced"].includes(r.status) ||
+      Boolean(row.tracking) ||
+      (row.mango_status !== null && !["missing", "rejected"].includes(row.mango_status)),
+  )
+  if (done.length > 0) {
+    return {
+      ok: false,
+      error: `${done.length} đơn đã có trên Mango hoặc đã có tracking, không xuất lại: ${done.map(({ row }) => row.order_id).join(", ")}`,
+    }
+  }
   const held = picked.filter(({ r }) => r.review)
   if (held.length > 0) {
     return {
@@ -227,7 +241,7 @@ export function getOrderDetail(id: number): OrderDetail | null {
 // Fields a person may change on one order. Empty text clears a manual override (null = use ITEM / SizeTT).
 export const EDITABLE = [
   "first_name", "last_name", "phone", "address1", "address2", "city", "state", "zip", "country",
-  "size", "quantity", "sku", "production_config", "front_url", "back_url", "mockup_front_url", "mockup_back_url",
+  "size", "quantity", "color_manual", "sku", "production_config", "front_url", "back_url", "mockup_front_url", "mockup_back_url",
   "review_ok", "note",
 ] as const
 export type OrderEdit = Partial<Record<(typeof EDITABLE)[number], string | number | null>>
