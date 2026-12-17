@@ -36,6 +36,7 @@ export function OrderHoverCard({ state }: { state: HoverState }) {
         <p className="text-sm font-semibold text-gray-900">{o.orderId}</p>
         <Badge variant={statusVariant[o.status]}>{statusLabel[o.status]}</Badge>
       </div>
+      {o.title && <p className="mb-2 text-sm text-gray-700">{o.title}</p>}
       {o.review && <p className="mb-2 rounded bg-red-50 px-2 py-1 text-red-700">{o.review}</p>}
       <div className="flex gap-3">
         <dl className="min-w-0 flex-1 space-y-1">

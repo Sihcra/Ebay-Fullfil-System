@@ -55,7 +55,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
       </Link>
       <PageHeader
         title={`Đơn ${row.order_id}`}
-        description={[row.store, row.order_date, row.title].filter(Boolean).join(" · ")}
+        description={[row.title, [row.store, row.order_date].filter(Boolean).join(" · ")].filter(Boolean).join(" — ")}
         actions={<Badge variant={statusVariant[status]}>{statusLabel[status]}</Badge>}
       />
 
@@ -78,6 +78,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
             <DesignImage label="Mặt sau" url={r.back_url} />
           </div>
           <dl className="divide-y divide-gray-100">
+            <Field label="Tên sản phẩm">{row.title}</Field>
             <Field label="Item number">{row.item_number}</Field>
             <Field label="Màu (ITEM)">{design?.color}</Field>
             <Field label="Màu nhập tay">{row.color_manual}</Field>
