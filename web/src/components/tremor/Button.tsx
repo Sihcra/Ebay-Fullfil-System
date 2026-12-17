@@ -11,7 +11,7 @@ import { focusRing } from "@/lib/focusRing"
 const buttonVariants = tv({
   base: [
     // base
-    "relative inline-flex items-center justify-center whitespace-nowrap rounded-lg border px-3 py-2 text-center text-sm font-medium shadow-xs transition-colors duration-150 cursor-pointer ease-in-out",
+    "relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-center text-sm font-medium shadow-xs transition-colors duration-150 cursor-pointer ease-in-out",
     // disabled
     "disabled:pointer-events-none disabled:shadow-none",
     // focus

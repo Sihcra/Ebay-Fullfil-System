@@ -82,11 +82,18 @@ export function PageHeader({
   description?: string
   actions?: React.ReactNode
 }) {
+  const pathname = usePathname()
+  const Icon = (nav.filter((n) => n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)).at(-1) ?? nav[0]).icon
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{title}</h1>
-        {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}
+      <div className="flex items-start gap-4">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white text-blue-600 shadow-sm ring-1 ring-gray-200">
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{title}</h1>
+          {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}
+        </div>
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}
     </div>

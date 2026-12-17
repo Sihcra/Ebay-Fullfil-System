@@ -1,3 +1,4 @@
+import { RiFileExcel2Line, RiTruckLine } from "@remixicon/react"
 import { DataTable } from "@/components/DataTable"
 import { PageHeader } from "@/components/Sidebar"
 import { Badge } from "@/components/tremor/Badge"
@@ -14,8 +15,14 @@ export default function TrackingPage() {
         description="Tracking từ Mango được ghi ngược về file sheet đơn. Nhân viên tự cập nhật lên eBay."
         actions={
           <>
-            <Button variant="secondary" disabled title="Chức năng sẽ làm sau">Lấy tracking từ Mango</Button>
-            <Button disabled title="Chức năng sẽ làm sau">Ghi vào sheet</Button>
+            <Button variant="secondary" disabled title="Chức năng sẽ làm sau">
+              <RiTruckLine className="size-4" aria-hidden="true" />
+              Lấy tracking từ Mango
+            </Button>
+            <Button disabled title="Chức năng sẽ làm sau">
+              <RiFileExcel2Line className="size-4" aria-hidden="true" />
+              Ghi vào sheet
+            </Button>
           </>
         }
       />

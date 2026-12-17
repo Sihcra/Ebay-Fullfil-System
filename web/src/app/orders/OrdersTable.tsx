@@ -8,7 +8,7 @@ import { Button } from "@/components/tremor/Button"
 import { Card } from "@/components/tremor/Card"
 import { Input } from "@/components/tremor/Input"
 import { SelectNative } from "@/components/tremor/SelectNative"
-import { RiFilter3Line } from "@remixicon/react"
+import { RiDownloadCloud2Line, RiFileDownloadLine, RiFilter3Line, RiShieldCheckLine } from "@remixicon/react"
 import {
   Table,
   TableBody,
@@ -135,6 +135,7 @@ export function OrdersTable({
                 })
               }
             >
+              <RiDownloadCloud2Line className="size-4" aria-hidden="true" />
               Kéo đơn từ sheet
             </Button>
             <Button
@@ -155,6 +156,7 @@ export function OrdersTable({
                 })
               }
             >
+              <RiShieldCheckLine className="size-4" aria-hidden="true" />
               Kiểm tra Mango
             </Button>
             <Button
@@ -174,6 +176,7 @@ export function OrdersTable({
                 })
               }
             >
+              <RiFileDownloadLine className="size-4" aria-hidden="true" />
               Xuất CSV ({selected.size})
             </Button>
           </div>
