@@ -147,7 +147,7 @@ export const listSkus = () =>
   all<{ key: string; label: string; sku: string; line: string }>("SELECT * FROM sku_map ORDER BY label")
 
 export const listSources = () =>
-  all<{ id: number; name: string; spreadsheet_id: string; tab: string; last_sync: string | null; rows: number }>(
+  all<{ id: number; name: string; spreadsheet_id: string; tab: string; start_row: number | null; last_sync: string | null; rows: number }>(
     `SELECT s.*, (SELECT COUNT(*) FROM orders o WHERE o.source_id = s.id) AS rows FROM sheet_sources s ORDER BY s.name`,
   )
 

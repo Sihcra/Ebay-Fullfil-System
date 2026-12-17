@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS sheet_sources (
   name TEXT NOT NULL,
   spreadsheet_id TEXT NOT NULL UNIQUE,
   tab TEXT NOT NULL DEFAULT 'ORDER',
+  start_row INTEGER,              -- first sheet row to read; null = row 2
   last_sync TEXT
 );
 
@@ -91,6 +92,7 @@ export function openDb(file: string): DatabaseSync {
     mango_status: "TEXT", mango_checked_at: "TEXT", mango_note: "TEXT",
     review_ok: "INTEGER NOT NULL DEFAULT 0", note: "TEXT", color_manual: "TEXT",
   })
+  addMissingColumns(conn, "sheet_sources", { start_row: "INTEGER" })
   addMissingColumns(conn, "designs", { color: "TEXT", note: "TEXT" })
   return conn
 }

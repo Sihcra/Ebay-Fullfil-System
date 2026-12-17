@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache"
 import { importCatalog, setCatalogSheet } from "@/lib/catalog"
 import { addSource, removeSource, type AddSourceResult } from "@/lib/pull"
 
-export async function addSourceAction(link: string, tab: string): Promise<AddSourceResult> {
+export async function addSourceAction(link: string, tab: string, startRow: number | null = null): Promise<AddSourceResult> {
   if (typeof link !== "string" || typeof tab !== "string") return { ok: false, error: "Dữ liệu không hợp lệ." }
-  const result = await addSource(link, tab)
+  if (startRow !== null && !(Number.isInteger(startRow) && startRow >= 2)) return { ok: false, error: "Dòng bắt đầu phải là số từ 2 trở lên." }
+  const result = await addSource(link, tab, startRow)
   if (result.ok) revalidatePath("/settings")
   return result
 }

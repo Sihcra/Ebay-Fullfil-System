@@ -22,6 +22,7 @@ export default function SettingsPage() {
         columns={[
           { label: "File", cell: (s) => s.name },
           { label: "Tab", cell: (s) => s.tab },
+          { label: "Từ dòng", cell: (s) => s.start_row ?? 2, className: "text-right tabular-nums" },
           {
             label: "Link",
             cell: (s) => (

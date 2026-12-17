@@ -122,7 +122,7 @@ export function OrdersTable({ orders, initialStatus }: { orders: OrderView[]; in
                 const res = await pullOrdersAction()
                 setMessage(
                   res.ok
-                    ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}.${res.catalogNote ? ` ${res.catalogNote}.` : ""}` }
+                    ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}${res.waiting ? `, ${res.waiting} đơn đang chờ địa chỉ trong SOLD EBAY` : ""}.${res.catalogNote ? ` ${res.catalogNote}.` : ""}` }
                     : { ok: false, text: res.error },
                 )
               })

@@ -1,17 +1,22 @@
 import "server-only"
 import { db } from "./db.ts"
+import { isDienSheet, parseDienSheet, soldEbayAddresses, SOLD_EBAY_ID, SOLD_EBAY_TAB } from "./dienSheet.ts"
 import { parseOrderSheet } from "./orderSheet.ts"
 import { readTab, spreadsheetIdFrom, spreadsheetInfo } from "./sheets.ts"
 
 export type PullResult =
-  | { ok: true; added: number; updated: number; skipped: number; sources: number }
+  | { ok: true; added: number; updated: number; skipped: number; waiting: number; sources: number }
   | { ok: false; error: string }
 
-type Source = { id: number; name: string; spreadsheet_id: string; tab: string }
+type Source = { id: number; name: string; spreadsheet_id: string; tab: string; start_row: number | null }
 
 /** Read one sheet source and add its new orders. Existing orders keep the app's own edits. */
 async function pullSource(src: Source) {
-  const { orders, skipped } = parseOrderSheet(await readTab(src.spreadsheet_id, src.tab))
+  const values = await readTab(src.spreadsheet_id, src.tab)
+  // Diễn's sheet has no buyer address: it comes from SOLD EBAY, and orders not there yet wait for a later pull.
+  const { orders, skipped, waiting } = isDienSheet(values[0] ?? [])
+    ? parseDienSheet(values, src.start_row ?? 2, soldEbayAddresses(await readTab(SOLD_EBAY_ID, SOLD_EBAY_TAB)))
+    : { ...parseOrderSheet(values), waiting: 0 }
   const conn = db()
   const insert = conn.prepare(
     `INSERT INTO orders (source_id, order_id, item_number, line_no, transaction_id, store, title, order_date,
@@ -48,19 +53,20 @@ async function pullSource(src: Source) {
     conn.exec("ROLLBACK")
     throw e
   }
-  return { added, updated, skipped }
+  return { added, updated, skipped, waiting }
 }
 
 export async function pullAllSources(): Promise<PullResult> {
-  const sources = db().prepare("SELECT id, name, spreadsheet_id, tab FROM sheet_sources ORDER BY id").all() as Source[]
+  const sources = db().prepare("SELECT id, name, spreadsheet_id, tab, start_row FROM sheet_sources ORDER BY id").all() as Source[]
   if (sources.length === 0) return { ok: false, error: "Chưa có file sheet nào. Thêm link sheet ở trang Cài đặt." }
-  const total = { added: 0, updated: 0, skipped: 0 }
+  const total = { added: 0, updated: 0, skipped: 0, waiting: 0 }
   for (const src of sources) {
     try {
       const r = await pullSource(src)
       total.added += r.added
       total.updated += r.updated
       total.skipped += r.skipped
+      total.waiting += r.waiting
     } catch (e) {
       return { ok: false, error: `Sheet "${src.name}": ${(e as Error).message}` }
     }
@@ -71,7 +77,7 @@ export async function pullAllSources(): Promise<PullResult> {
 export type AddSourceResult = { ok: true; name: string } | { ok: false; error: string }
 
 /** Register a sheet after checking the service account can open it and the tab exists. */
-export async function addSource(link: string, tab: string): Promise<AddSourceResult> {
+export async function addSource(link: string, tab: string, startRow: number | null = null): Promise<AddSourceResult> {
   const id = spreadsheetIdFrom(link)
   if (!id) return { ok: false, error: "Link không phải link Google Sheet." }
   const tabName = tab.trim() || "Orders"
@@ -82,10 +88,10 @@ export async function addSource(link: string, tab: string): Promise<AddSourceRes
     }
     db()
       .prepare(
-        `INSERT INTO sheet_sources (name, spreadsheet_id, tab) VALUES (?, ?, ?)
-         ON CONFLICT (spreadsheet_id) DO UPDATE SET name = excluded.name, tab = excluded.tab`,
+        `INSERT INTO sheet_sources (name, spreadsheet_id, tab, start_row) VALUES (?, ?, ?, ?)
+         ON CONFLICT (spreadsheet_id) DO UPDATE SET name = excluded.name, tab = excluded.tab, start_row = excluded.start_row`,
       )
-      .run(info.title, id, tabName)
+      .run(info.title, id, tabName, startRow)
     return { ok: true, name: info.title }
   } catch (e) {
     return { ok: false, error: (e as Error).message }

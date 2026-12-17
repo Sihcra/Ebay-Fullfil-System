@@ -1,0 +1,93 @@
+// Parse an order sheet that only holds item + order number (Diễn's "ORDER DIỄN").
+// Buyer name and address come from the "Data" tab of the SOLD EBAY spreadsheet, matched by order number.
+// No imports beyond orderSheet.ts so `node --test` can run it directly.
+import { countryCode, splitName, type SheetOrder } from "./orderSheet.ts"
+
+export const SOLD_EBAY_ID = "1V7uGKWL5WimRRS1PXYAgT25DVY-dOUiXnV58Z3rm7ow"
+export const SOLD_EBAY_TAB = "Data"
+
+/** Diễn's sheet is told apart from the eBay export by its "Order ID" header. */
+export const isDienSheet = (header: string[]) => header.some((h) => h.trim() === "Order ID")
+
+type Address = Pick<SheetOrder, "firstName" | "lastName" | "address1" | "address2" | "city" | "state" | "zip" | "country">
+
+/** SOLD EBAY "Data" rows -> address by order number. */
+export function soldEbayAddresses(values: string[][]): Map<string, Address> {
+  const header = (values[0] ?? []).map((h) => h.trim())
+  const at = (name: string) => header.indexOf(name)
+  const c = { order: at("Order"), name: at("Name"), street: at("Street"), apt: at("Apt"), city: at("City"),
+    state: at("State"), zip: at("Zip Code"), country: at("Country") }
+  if (c.order < 0 || c.name < 0) throw new Error("Tab Data của SOLD EBAY thiếu cột Order hoặc Name")
+  const map = new Map<string, Address>()
+  for (const r of values.slice(1)) {
+    const get = (i: number) => (i >= 0 ? (r[i] ?? "").trim() : "")
+    const order = get(c.order)
+    if (!order || !get(c.name) || map.has(order)) continue
+    map.set(order, {
+      ...splitName(get(c.name)),
+      address1: get(c.street), address2: get(c.apt), city: get(c.city), state: get(c.state), zip: get(c.zip),
+      country: countryCode(get(c.country)),
+    })
+  }
+  return map
+}
+
+/** "dd/mm/yyyy" -> "yyyy-mm-dd". */
+export function parseDmy(s: string): string | null {
+  const m = s.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null
+}
+
+/** "Light grey 3XL" -> color "Light Grey", size "3XL". The size is the last word. */
+export function splitVariation(v: string): { color: string | null; size: string | null } {
+  const parts = v.trim().split(/\s+/).filter(Boolean)
+  const size = parts.pop()?.toUpperCase() ?? null
+  const color = parts.join(" ").toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase())
+  return { color: color || null, size }
+}
+
+export type DienResult = { orders: SheetOrder[]; skipped: number; waiting: number }
+
+/** Rows from `startRow` (1-based sheet row) on. Orders not yet in SOLD EBAY are counted as waiting, not added. */
+export function parseDienSheet(values: string[][], startRow: number, addresses: Map<string, Address>): DienResult {
+  const header = (values[0] ?? []).map((h) => h.trim())
+  const at = (name: string) => header.indexOf(name)
+  const c = { store: at("Profile"), date: at("Date"), orderId: at("Order ID"), itemNumber: at("Item Number"),
+    title: at("Title"), variation: at("Variations"), tracking: at("TRACKING"), quantity: at("Quantity"),
+    carrier: at("CARRIER"), status: at("TRẠNG THÁI") }
+  if (c.orderId < 0 || c.itemNumber < 0) throw new Error("Sheet thiếu cột: Order ID, Item Number")
+
+  const seen = new Map<string, number>()
+  const orders: SheetOrder[] = []
+  let skipped = 0
+  let waiting = 0
+  values.forEach((row, i) => {
+    const sheetRow = i + 1
+    if (sheetRow < Math.max(2, startRow)) return
+    const get = (k: number) => (k >= 0 ? (row[k] ?? "").trim() : "")
+    const orderId = get(c.orderId)
+    const itemNumber = get(c.itemNumber)
+    if (!orderId || !itemNumber) {
+      if (row.some((x) => x.trim())) skipped++
+      return
+    }
+    const addr = addresses.get(orderId)
+    if (!addr) {
+      waiting++
+      return
+    }
+    const k = `${orderId}|${itemNumber}`
+    const lineNo = (seen.get(k) ?? 0) + 1
+    seen.set(k, lineNo)
+    const tracking = get(c.tracking) || null
+    orders.push({
+      sheetRow, store: get(c.store), orderId, itemNumber, transactionId: "", lineNo, title: get(c.title),
+      orderDate: parseDmy(get(c.date)), phone: "", ...addr, ...splitVariation(get(c.variation)),
+      quantity: Math.max(1, Number.parseInt(get(c.quantity), 10) || 1),
+      shipService: get(c.carrier), tracking, sheetStatus: get(c.status),
+      // Diễn's TRẠNG THÁI is a delivery note, not "handled outside the app": only tracking settles an order.
+      status: tracking ? "synced" : "new",
+    })
+  })
+  return { orders, skipped, waiting }
+}
