@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/Sidebar"
 import { Badge } from "@/components/tremor/Badge"
 import { Callout } from "@/components/tremor/Callout"
 import { Card } from "@/components/tremor/Card"
-import { shirtColors } from "@/lib/itemColor"
+import { hasPendingItemLinks, shirtColors } from "@/lib/itemColor"
 import { getOrderDetail } from "@/lib/repo"
 import { driveThumb, mangoLabel, mangoVariant, statusLabel, statusVariant, type OrderStatus } from "@/lib/status"
 import { ColorPicker, ColorSaveMessage, OrderColorProvider, SaveColorButton } from "./OrderColor"
@@ -205,6 +205,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
           }}
           canRelease={Boolean(r.review) || row.review_ok === 1}
           suggestedColor={r.colorSuggestion}
+          pendingItem={hasPendingItemLinks(row.id)}
         />
       </Card>
     </OrderColorProvider>

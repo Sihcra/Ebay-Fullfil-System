@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, useTransition } from "react"
+import { Fragment, useEffect, useRef, useState, useTransition } from "react"
 import { FileLink } from "@/components/DataTable"
 import { Badge } from "@/components/tremor/Badge"
 import { Button } from "@/components/tremor/Button"
@@ -17,7 +17,7 @@ import {
 } from "@/components/tremor/Table"
 import type { DesignListRow } from "@/lib/repo"
 import { driveThumb } from "@/lib/status"
-import { searchDesignsAction } from "./tableActions"
+import { searchDesignsAction, updateDesignLinksAction } from "./tableActions"
 
 type DesignRow = DesignListRow
 
@@ -32,6 +32,72 @@ const CARD_HEIGHT = 300
 function hoverPosition(rect: DOMRect): Omit<Hover, "design"> {
   const above = rect.bottom + CARD_HEIGHT > window.innerHeight
   return { top: above ? rect.top - 4 : rect.bottom + 4, left: Math.min(rect.left + 48, window.innerWidth - CARD_WIDTH - 16), above }
+}
+
+type Links = { front_url: string; back_url: string; mockup_front_url: string }
+
+const LINK_FIELDS: { key: keyof Links; label: string }[] = [
+  { key: "front_url", label: "Mặt trước (cột B)" },
+  { key: "back_url", label: "Mặt sau (cột C, để trống = không in)" },
+  { key: "mockup_front_url", label: "Mockup mặt trước (cột D)" },
+]
+
+/** Edit one item's links in place; saving writes them to every ITEM row of the item. */
+function DesignEditor({ design, onDone }: { design: DesignRow; onDone: (saved?: Links) => void }) {
+  const [v, setV] = useState<Links>({
+    front_url: design.front_url ?? "",
+    back_url: design.back_url ?? "",
+    mockup_front_url: design.mockup_front_url ?? "",
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [saving, startSave] = useTransition()
+  return (
+    <div className="space-y-3 bg-gray-50 px-4 py-4">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        {LINK_FIELDS.map((f) => {
+          const thumb = driveThumb(v[f.key], 200)
+          return (
+            <label key={f.key} className="flex gap-3">
+              <span className="flex size-24 shrink-0 items-center justify-center rounded border border-gray-200 bg-white">
+                {thumb ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- Drive thumbnail, not a local asset
+                  <img src={thumb} alt="" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
+                ) : (
+                  <span className="text-xs text-gray-400">Trống</span>
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="mb-1 block text-xs text-gray-500">{f.label}</span>
+                <Input value={v[f.key]} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} placeholder="https://drive.google.com/file/d/..." />
+              </span>
+            </label>
+          )
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          isLoading={saving}
+          loadingText="Đang ghi ITEM..."
+          onClick={() =>
+            startSave(async () => {
+              const res = await updateDesignLinksAction(design.item_number, v)
+              if (!res.ok) return setError(res.error)
+              onDone(v)
+            })
+          }
+        >
+          Lưu vào ITEM
+        </Button>
+        <Button variant="secondary" onClick={() => setV({ ...v, front_url: v.back_url, back_url: v.front_url })} title="Đổi link mặt trước và mặt sau cho nhau">
+          Đổi trước và sau
+        </Button>
+        <Button variant="secondary" onClick={() => onDone()}>
+          Hủy
+        </Button>
+        {error && <span className="text-sm text-red-700">{error}</span>}
+      </div>
+    </div>
+  )
 }
 
 function DesignHoverCard({ state }: { state: Hover }) {
@@ -114,6 +180,8 @@ export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total:
   }, [q, page])
 
   const rows = data.rows
+  const [editing, setEditing] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
   const pageCount = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
 
   return (
@@ -143,21 +211,22 @@ export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total:
               <TableHeaderCell>Mockup front</TableHeaderCell>
               <TableHeaderCell>Mockup back</TableHeaderCell>
               <TableHeaderCell>Tình trạng</TableHeaderCell>
+              <TableHeaderCell />
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-gray-500">
+                <TableCell colSpan={8} className="py-10 text-center text-gray-500">
                   {q.trim() ? "Không có design nào khớp." : "Chưa có dữ liệu."}
                 </TableCell>
               </TableRow>
             )}
             {rows.map((d) => (
+              <Fragment key={d.item_number}>
               <TableRow
-                key={d.item_number}
                 className="hover:bg-gray-50"
-                onMouseEnter={(e) => showHover(d, e.currentTarget)}
+                onMouseEnter={(e) => editing !== d.item_number && showHover(d, e.currentTarget)}
                 onMouseLeave={hideHover}
               >
                 <TableCell className="pl-4 font-medium text-gray-900">{d.item_number}</TableCell>
@@ -174,8 +243,45 @@ export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total:
                 </TableCell>
                 <TableCell>
                   {d.front_url || d.back_url ? <Badge variant="success">Đủ file in</Badge> : <Badge variant="error">Thiếu file in</Badge>}
+                  {saved === d.item_number && <span className="ml-2 text-xs text-emerald-700">Đã ghi ITEM</span>}
+                </TableCell>
+                <TableCell className="pr-4 text-right">
+                  <button
+                    type="button"
+                    className="text-sm text-blue-600 hover:underline"
+                    onClick={() => {
+                      hideHover()
+                      setEditing(editing === d.item_number ? null : d.item_number)
+                    }}
+                  >
+                    {editing === d.item_number ? "Đóng" : "Sửa"}
+                  </button>
                 </TableCell>
               </TableRow>
+              {editing === d.item_number && (
+                <TableRow>
+                  <TableCell colSpan={8} className="p-0">
+                    <DesignEditor
+                      design={d}
+                      onDone={(links) => {
+                        setEditing(null)
+                        if (!links) return
+                        const clean = (u: string) => u.trim() || null
+                        setData((prev) => ({
+                          ...prev,
+                          rows: prev.rows.map((r) =>
+                            r.item_number === d.item_number
+                              ? { ...r, front_url: clean(links.front_url), back_url: clean(links.back_url), mockup_front_url: clean(links.mockup_front_url) }
+                              : r,
+                          ),
+                        }))
+                        setSaved(d.item_number)
+                      }}
+                    />
+                  </TableCell>
+                </TableRow>
+              )}
+              </Fragment>
             ))}
           </TableBody>
         </Table>

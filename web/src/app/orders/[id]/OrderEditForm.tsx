@@ -72,12 +72,14 @@ export function OrderEditForm({
   fallback,
   canRelease,
   suggestedColor,
+  pendingItem,
 }: {
   id: number
   initial: Values
   fallback: Partial<Record<TextKey, string>>
   canRelease: boolean
   suggestedColor: string | null // guessed from the eBay title when ITEM has no color
+  pendingItem: boolean // the order has design links ITEM does not have yet
 }) {
   const [values, setValues] = useState(initial)
   const [pending, startTransition] = useTransition()
@@ -92,10 +94,10 @@ export function OrderEditForm({
       className="mt-4 space-y-6"
       onSubmit={(e) => {
         e.preventDefault()
-        if (changed.length === 0) return setMessage({ ok: false, text: "Chưa thay đổi gì." })
+        if (changed.length === 0 && !pendingItem) return setMessage({ ok: false, text: "Chưa thay đổi gì." })
         startTransition(async () => {
           const res = await updateOrderAction(id, Object.fromEntries(changed.map((k) => [k, values[k]])))
-          setMessage(res.ok ? { ok: true, text: "Đã lưu." } : { ok: false, text: res.error })
+          setMessage(res.ok ? { ok: true, text: `Đã lưu.${"note" in res && res.note ? ` ${res.note}` : ""}` } : { ok: false, text: res.error })
         })
       }}
     >
@@ -160,9 +162,12 @@ export function OrderEditForm({
       )}
 
       <div className="flex items-center gap-3">
-        <Button type="submit" isLoading={pending} loadingText="Đang lưu..." disabled={changed.length === 0}>
+        <Button type="submit" isLoading={pending} loadingText="Đang lưu..." disabled={changed.length === 0 && !pendingItem}>
           Lưu thay đổi
         </Button>
+        {pendingItem && changed.length === 0 && !message && (
+          <p className="text-sm text-amber-700">Link design của đơn này chưa có trong ITEM. Bấm Lưu thay đổi để ghi vào ITEM.</p>
+        )}
         {message && (
           <p role="status" className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>
             {message.text}

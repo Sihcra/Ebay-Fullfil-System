@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { catalogSheetId, importCatalog } from "@/lib/catalog"
-import { saveOrderColor } from "@/lib/itemColor"
+import { saveOrderColor, syncOrderLinksToItem } from "@/lib/itemColor"
 import { checkMango, type MangoCheckResult } from "@/lib/mangoCheck"
 import { pullAllSources, type PullResult } from "@/lib/pull"
 import { createExport, updateOrder, type ExportResult, type OrderEdit } from "@/lib/repo"
@@ -38,9 +38,13 @@ export async function updateOrderAction(id: number, edit: OrderEdit) {
   if (!Number.isInteger(id) || typeof edit !== "object" || edit === null) {
     return { ok: false as const, error: "Dữ liệu không hợp lệ." }
   }
-  const result = updateOrder(id, edit)
-  if (result.ok) revalidatePath("/", "layout")
-  return result
+  // An empty edit is fine: it only pushes design links ITEM is still missing.
+  const result = Object.keys(edit).length ? updateOrder(id, edit) : { ok: true as const }
+  if (!result.ok) return result
+  // Design links typed here also go to ITEM so every order of the item gets them.
+  const links = await syncOrderLinksToItem(id)
+  revalidatePath("/", "layout")
+  return links.ok ? { ok: true as const, note: links.note } : { ok: false as const, error: `Đã lưu cho đơn, nhưng ${links.error}` }
 }
 
 /** Color picked on the order page: saved on the order and in ITEM column F. */

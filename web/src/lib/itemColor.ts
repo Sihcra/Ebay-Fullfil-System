@@ -2,7 +2,7 @@ import "server-only"
 import { catalogSheetId } from "./catalog.ts"
 import { db } from "./db.ts"
 import { normalizeColor } from "./match.ts"
-import { readTab, writeCell } from "./sheets.ts"
+import { appendRows, readTab, writeCell } from "./sheets.ts"
 
 /** Shirt colors Mango knows: the color part of every SizeTT label ("Forest Green XL" -> "Forest Green"), as SizeTT writes it. */
 export function shirtColors(): string[] {
@@ -48,4 +48,81 @@ export async function saveOrderColor(orderId: number, color: string): Promise<Sa
   }
   conn.prepare("UPDATE designs SET color = ? WHERE item_number = ?").run(known, item)
   return { ok: true, itemRows: rows.length }
+}
+
+const LINK_COLUMNS = { front_url: "B", back_url: "C", mockup_front_url: "D" } as const
+type LinkKey = keyof typeof LINK_COLUMNS
+const LINK_KEYS = Object.keys(LINK_COLUMNS) as LinkKey[]
+
+type OrderLinks = { item_number: string; color_manual: string | null } & Record<LinkKey, string | null>
+
+/** Links typed on the order that ITEM (the local copy of it) does not have yet. Empty fields never count. */
+function pendingLinks(orderId: number): { order: OrderLinks; keys: LinkKey[] } | null {
+  const conn = db()
+  const order = conn
+    .prepare("SELECT item_number, color_manual, front_url, back_url, mockup_front_url FROM orders WHERE id = ?")
+    .get(orderId) as OrderLinks | undefined
+  if (!order) return null
+  const design = conn.prepare("SELECT front_url, back_url, mockup_front_url FROM designs WHERE item_number = ?").get(order.item_number.trim()) as
+    | Record<LinkKey, string | null>
+    | undefined
+  const keys = LINK_KEYS.filter((k) => /^https?:\/\//i.test(order[k]?.trim() ?? "") && order[k]!.trim() !== (design?.[k] ?? "").trim())
+  return { order, keys }
+}
+
+/** True when the order has design links ITEM is missing, so the page can offer to save them. */
+export const hasPendingItemLinks = (orderId: number) => (pendingLinks(orderId)?.keys.length ?? 0) > 0
+
+/**
+ * Design links typed on an order also go to ITEM: into columns B, C, D of every row of that item,
+ * or as a new row when ITEM does not have the item yet. Empty fields never clear ITEM.
+ */
+export async function syncOrderLinksToItem(orderId: number): Promise<{ ok: true; note: string } | { ok: false; error: string }> {
+  const p = pendingLinks(orderId)
+  if (!p) return { ok: false, error: "Không tìm thấy đơn." }
+  const { order, keys } = p
+  if (keys.length === 0) return { ok: true, note: "" }
+  const item = order.item_number.trim()
+  if (!catalogSheetId()) return { ok: true, note: "Chưa có sheet ITEM ở trang Cài đặt nên link chỉ lưu cho đơn." }
+  const values = Object.fromEntries(keys.map((k) => [k, order[k]!.trim()])) as Partial<Record<LinkKey, string>>
+  return writeItemLinks(item, values, order.color_manual)
+}
+
+/**
+ * Write design links into ITEM columns B, C, D on every row of the item (an empty string clears that cell),
+ * or append a new row when ITEM has no row for it. The local catalog follows so orders match at once.
+ */
+export async function writeItemLinks(
+  item: string,
+  values: Partial<Record<LinkKey, string>>,
+  color?: string | null,
+): Promise<{ ok: true; note: string } | { ok: false; error: string }> {
+  const sheet = catalogSheetId()
+  if (!sheet) return { ok: false, error: "Chưa có sheet ITEM ở trang Cài đặt." }
+  const keys = LINK_KEYS.filter((k) => k in values)
+  for (const k of keys) {
+    const v = values[k]!.trim()
+    if (v && !/^https?:\/\//i.test(v)) return { ok: false, error: `Link ${k} phải bắt đầu bằng http.` }
+  }
+  const conn = db()
+  let note: string
+  try {
+    const colA = await readTab(sheet, "ITEM", "A:A")
+    const rows = colA.flatMap((r, i) => ((r[0] ?? "").trim() === item ? [i + 1] : []))
+    if (rows.length > 0) {
+      for (const r of rows) for (const k of keys) await writeCell(sheet, "ITEM", `${LINK_COLUMNS[k]}${r}`, values[k]!.trim())
+      note = `Đã ghi link design vào ${rows.length} dòng ITEM.`
+    } else {
+      const design = conn.prepare("SELECT color FROM designs WHERE item_number = ?").get(item) as { color: string | null } | undefined
+      const c = (color || design?.color || "").replace(/^[=+@-]+/, "").trim()
+      const v = (k: LinkKey) => values[k]?.trim() ?? ""
+      await appendRows(sheet, "ITEM", [[item, v("front_url"), v("back_url"), v("mockup_front_url"), "", c, "Nhập tay"]])
+      note = `Item ${item} chưa có trong ITEM, đã thêm dòng mới.`
+    }
+  } catch (e) {
+    return { ok: false, error: `Ghi ITEM lỗi: ${(e as Error).message}` }
+  }
+  conn.prepare("INSERT INTO designs (item_number) VALUES (?) ON CONFLICT (item_number) DO NOTHING").run(item)
+  for (const k of keys) conn.prepare(`UPDATE designs SET ${k} = ? WHERE item_number = ?`).run(values[k]!.trim() || null, item)
+  return { ok: true, note }
 }
