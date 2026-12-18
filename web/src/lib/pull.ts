@@ -1,6 +1,8 @@
 import "server-only"
 import { db } from "./db.ts"
 import { isDienSheet, parseDienSheet, soldEbayAddresses, SOLD_EBAY_ID, SOLD_EBAY_TAB } from "./dienSheet.ts"
+import { catalogSheetId } from "./catalog.ts"
+import { parseItemTab } from "./catalogSheet.ts"
 import { parseOrderSheet } from "./orderSheet.ts"
 import { readTab, spreadsheetIdFrom, spreadsheetInfo } from "./sheets.ts"
 
@@ -8,7 +10,10 @@ export type PullResult =
   | { ok: true; added: number; updated: number; skipped: number; waiting: number; sources: number }
   | { ok: false; error: string }
 
-type Source = { id: number; name: string; spreadsheet_id: string; tab: string; start_row: number | null }
+type Source = { id: number; name: string; spreadsheet_id: string; tab: string; start_row: number | null; item_tab: string | null }
+
+/** A staff sheet's own design tab: "ITEM" in any case. The shared catalog sheet is not one of them. */
+export const ownItemTab = (tabs: { title: string }[]) => tabs.find((t) => t.title.trim().toUpperCase() === "ITEM")?.title ?? null
 
 /** Read one sheet source and add its new orders. Existing orders keep the app's own edits. */
 async function pullSource(src: Source) {
@@ -32,6 +37,8 @@ async function pullSource(src: Source) {
        status = CASE WHEN ? IS NOT NULL AND tracking IS NULL THEN 'synced' ELSE status END
      WHERE source_id = ? AND order_id = ? AND item_number = ? AND line_no = ?`,
   )
+  // The sheet's own design tab, read before the transaction so a network error leaves nothing half-written.
+  const ownDesigns = src.item_tab ? parseItemTab(await readTab(src.spreadsheet_id, src.item_tab)) : []
   let added = 0
   let updated = 0
   conn.exec("BEGIN")
@@ -47,6 +54,17 @@ async function pullSource(src: Source) {
         updated++
       }
     }
+    // An empty read keeps the old copy, as with the shared ITEM.
+    if (ownDesigns.length > 0) {
+      conn.prepare("DELETE FROM source_designs WHERE source_id = ?").run(src.id)
+      const addDesign = conn.prepare(
+        `INSERT INTO source_designs (source_id, item_number, front_url, back_url, mockup_front_url, mockup_back_url, color, note)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      for (const d of ownDesigns) {
+        addDesign.run(src.id, d.item_number, d.front_url, d.back_url, d.mockup_front_url, d.mockup_back_url, d.color, d.note)
+      }
+    }
     conn.prepare("UPDATE sheet_sources SET last_sync = datetime('now', 'localtime') WHERE id = ?").run(src.id)
     conn.exec("COMMIT")
   } catch (e) {
@@ -58,7 +76,7 @@ async function pullSource(src: Source) {
 
 /** Pull every source, or only `onlyId` when given. */
 export async function pullAllSources(onlyId?: number): Promise<PullResult> {
-  const sources = (db().prepare("SELECT id, name, spreadsheet_id, tab, start_row FROM sheet_sources ORDER BY id").all() as Source[])
+  const sources = (db().prepare("SELECT id, name, spreadsheet_id, tab, start_row, item_tab FROM sheet_sources ORDER BY id").all() as Source[])
     .filter((s) => onlyId === undefined || s.id === onlyId)
   if (sources.length === 0) return { ok: false, error: "Chưa có file sheet nào. Thêm link sheet ở trang Cài đặt." }
   const total = { added: 0, updated: 0, skipped: 0, waiting: 0 }
@@ -90,10 +108,11 @@ export async function addSource(link: string, tab: string, startRow: number | nu
     }
     db()
       .prepare(
-        `INSERT INTO sheet_sources (name, spreadsheet_id, tab, start_row) VALUES (?, ?, ?, ?)
-         ON CONFLICT (spreadsheet_id) DO UPDATE SET name = excluded.name, tab = excluded.tab, start_row = excluded.start_row`,
+        `INSERT INTO sheet_sources (name, spreadsheet_id, tab, start_row, item_tab) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (spreadsheet_id) DO UPDATE SET name = excluded.name, tab = excluded.tab, start_row = excluded.start_row,
+           item_tab = excluded.item_tab`,
       )
-      .run(info.title, id, tabName, startRow)
+      .run(info.title, id, tabName, startRow, id === catalogSheetId() ? null : ownItemTab(info.tabs))
     return { ok: true, name: info.title }
   } catch (e) {
     return { ok: false, error: (e as Error).message }

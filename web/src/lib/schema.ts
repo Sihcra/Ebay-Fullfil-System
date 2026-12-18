@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS sheet_sources (
   spreadsheet_id TEXT NOT NULL UNIQUE,
   tab TEXT NOT NULL DEFAULT 'ORDER',
   start_row INTEGER,              -- first sheet row to read; null = row 2
+  item_tab TEXT,                  -- the sheet's own design tab (e.g. "ITEM"); null = none
   last_sync TEXT
 );
 
@@ -54,6 +55,18 @@ CREATE TABLE IF NOT EXISTS designs (
   note TEXT                       -- ITEM column E: "large" or a note that needs review
 );
 
+-- A staff sheet's own ITEM tab (each person keeps their own design files).
+-- For that sheet's orders a value here wins over the shared designs table.
+CREATE TABLE IF NOT EXISTS source_designs (
+  source_id INTEGER NOT NULL REFERENCES sheet_sources(id),
+  item_number TEXT NOT NULL,
+  front_url TEXT, back_url TEXT,
+  mockup_front_url TEXT, mockup_back_url TEXT,
+  color TEXT,
+  note TEXT,
+  PRIMARY KEY (source_id, item_number)
+);
+
 CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -92,7 +105,7 @@ export function openDb(file: string): DatabaseSync {
     mango_status: "TEXT", mango_checked_at: "TEXT", mango_note: "TEXT",
     review_ok: "INTEGER NOT NULL DEFAULT 0", note: "TEXT", color_manual: "TEXT",
   })
-  addMissingColumns(conn, "sheet_sources", { start_row: "INTEGER" })
+  addMissingColumns(conn, "sheet_sources", { start_row: "INTEGER", item_tab: "TEXT" })
   addMissingColumns(conn, "designs", { color: "TEXT", note: "TEXT" })
   return conn
 }

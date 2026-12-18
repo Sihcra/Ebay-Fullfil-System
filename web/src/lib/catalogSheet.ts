@@ -20,6 +20,11 @@ const isUrl = (s: string) => /^https?:\/\//i.test(s)
  * An item number listed twice is merged; a non-empty cell in a later row wins.
  */
 export function parseItemTab(values: string[][]): CatalogDesign[] {
+  // Staff sheets move the columns: a header "Template" or "Color" says where they are (Tâm: D template, E color).
+  const head = (values[0] ?? []).map((h) => h.trim().toLowerCase())
+  const at = (name: string, fallback: number) => (head.indexOf(name) >= 0 ? head.indexOf(name) : fallback)
+  const noteCol = at("template", 4)
+  const colorCol = at("color", 5)
   const out = new Map<string, CatalogDesign>()
   for (const row of values.slice(1)) {
     const cell = (i: number) => (row[i] ?? "").trim()
@@ -32,8 +37,8 @@ export function parseItemTab(values: string[][]): CatalogDesign[] {
       back_url: url(2),
       mockup_front_url: url(3),
       mockup_back_url: null,
-      note: cell(4) || (cell(3) && !isUrl(cell(3)) ? cell(3) : "") || null,
-      color: cell(5) || null,
+      note: cell(noteCol) || (cell(3) && !isUrl(cell(3)) ? cell(3) : "") || null,
+      color: cell(colorCol) || null,
     }
     const prev = out.get(item)
     if (!prev) {

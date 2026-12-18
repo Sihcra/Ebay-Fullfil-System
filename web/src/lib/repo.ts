@@ -10,6 +10,7 @@ type OrderRow = DesignFiles & {
   item_number: string
   order_date: string | null
   store: string | null
+  source_id: number | null
   source_name: string | null
   title: string | null
   sheet_status: string | null
@@ -72,10 +73,29 @@ export type OrderView = {
 const all = <T,>(sql: string, ...params: (string | number | null)[]) =>
   db().prepare(sql).all(...params) as unknown as T[]
 
+type CatalogDesign = Design & { item_number: string }
+
+/** A staff sheet's own ITEM row wins over the shared ITEM, field by field: an empty cell there keeps the shared value. */
+function mergeDesign(shared: CatalogDesign | undefined, own: CatalogDesign | undefined): CatalogDesign | undefined {
+  if (!own) return shared
+  const out = { ...(shared ?? own) } as Record<string, unknown>
+  for (const [k, v] of Object.entries(own)) if (v !== null && v !== "") out[k] = v
+  return out as CatalogDesign
+}
+
 function resolvedOrders(onlyId?: number) {
-  const designs = new Map(
-    all<Design & { item_number: string }>("SELECT * FROM designs").map((d) => [d.item_number, d]),
+  const designs = new Map(all<CatalogDesign>("SELECT * FROM designs").map((d) => [d.item_number, d]))
+  const ownDesigns = new Map(
+    all<CatalogDesign & { source_id: number }>("SELECT * FROM source_designs").map(({ source_id, ...d }) => [
+      `${source_id}:${d.item_number}`,
+      d as CatalogDesign,
+    ]),
   )
+  const designsFor = (row: OrderRow) => {
+    const item = row.item_number.trim()
+    const own = ownDesigns.get(`${row.source_id}:${item}`)
+    return own ? new Map([[item, mergeDesign(designs.get(item), own)!]]) : designs
+  }
   const skuMap = new Map(all<{ key: string; sku: string }>("SELECT key, sku FROM sku_map").map((s) => [s.key, s.sku]))
   const rows = all<OrderRow>(
     `SELECT o.*, s.name AS source_name FROM orders o LEFT JOIN sheet_sources s ON s.id = o.source_id
@@ -83,7 +103,10 @@ function resolvedOrders(onlyId?: number) {
      ORDER BY o.order_date DESC, o.id DESC`,
     ...(onlyId === undefined ? [] : [onlyId]),
   )
-  return rows.map((row) => ({ row, r: resolveOrder(row, designs, skuMap) }))
+  return rows.map((row) => {
+    const ds = designsFor(row)
+    return { row, r: resolveOrder(row, ds, skuMap), design: ds.get(row.item_number.trim()) ?? null }
+  })
 }
 
 export function listOrders(): OrderView[] {
@@ -260,10 +283,7 @@ export const orderLines = (orderId: string) =>
 export function getOrderDetail(id: number): OrderDetail | null {
   const [hit] = resolvedOrders(id)
   if (!hit) return null
-  const design =
-    (db().prepare("SELECT * FROM designs WHERE item_number = ?").get(hit.row.item_number) as
-      | (Design & { item_number: string })
-      | undefined) ?? null
+  const design = hit.design
   const exports = all<{ id: number; created_at: string; file_name: string }>(
     `SELECT e.id, e.created_at, e.file_name FROM exports e JOIN export_items i ON i.export_id = e.id
      WHERE i.order_row_id = ? ORDER BY e.id DESC`,

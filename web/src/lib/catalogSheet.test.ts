@@ -30,6 +30,15 @@ test("duplicate item numbers merge, later non-empty cells win", () => {
   assert.equal(d.color, "White")
 })
 
+test("a staff ITEM header moves the template and color columns", () => {
+  const [tam] = parseItemTab([["", "Front", "Back", "template", "color"], ["222222", D("f"), "", "large", "black"]])
+  assert.equal(tam.note, "large")
+  assert.equal(tam.color, "black")
+  const [dien] = parseItemTab([["", "front", "back", "", "TEMPLATE", "Color"], ["333333", D("f"), "", "", "large", "white"]])
+  assert.equal(dien.note, "large")
+  assert.equal(dien.color, "white")
+})
+
 test("large and notes", () => {
   assert.equal(productionConfigOf("large"), "large")
   assert.equal(productionConfigOf("large có in cánh tay"), "large")
