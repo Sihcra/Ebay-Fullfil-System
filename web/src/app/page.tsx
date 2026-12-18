@@ -3,6 +3,7 @@ import { RiCheckboxCircleLine, RiErrorWarningLine, RiInboxLine, RiTruckLine } fr
 import { PageHeader } from "@/components/Sidebar"
 import { BarChart } from "@/components/tremor/BarChart"
 import { Card } from "@/components/tremor/Card"
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRoot, TableRow } from "@/components/tremor/Table"
 import { listOrders } from "@/lib/repo"
 import { statusLabel, type OrderStatus } from "@/lib/status"
 
@@ -19,8 +20,19 @@ const kpis: { status: OrderStatus[]; label: string; hint: string; icon: typeof R
   { status: ["exported"], label: "Chờ tracking", hint: "Đã xuất CSV cho Mango", icon: RiTruckLine, tone: "bg-violet-50 text-violet-600" },
 ]
 
+// Columns of the per-person table; no status = every order.
+const byPersonCols: { label: string; status?: OrderStatus[] }[] = [
+  { label: "Tổng đơn" },
+  { label: "Sẵn sàng xuất", status: ["ready"] },
+  { label: "Thiếu design", status: ["missing_design"] },
+  { label: "Thiếu SKU / cần xem", status: ["missing_sku", "review", "new"] },
+  { label: "Đã xuất CSV", status: ["exported"] },
+  { label: "Xong (có tracking)", status: ["tracking", "synced"] },
+]
+
 export default function Dashboard() {
   const orders = listOrders()
+  const people = [...new Set(orders.map((o) => o.source))].sort((a, b) => a.localeCompare(b))
   const days = [...new Set(orders.map((o) => o.date))].sort().slice(-7)
   const ordersByDay = days.map((d) => ({
     date: d.slice(5),
@@ -46,6 +58,37 @@ export default function Dashboard() {
           )
         })}
       </div>
+
+      <Card className="mt-6 p-0">
+        <h2 className="px-5 pt-5 text-base font-semibold text-gray-900">Theo từng người</h2>
+        <TableRoot className="mt-3">
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Người / sheet</TableHeaderCell>
+                {byPersonCols.map((c) => (
+                  <TableHeaderCell key={c.label} className="text-right">{c.label}</TableHeaderCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {[...people, null].map((p) => {
+                const mine = p === null ? orders : orders.filter((o) => o.source === p)
+                return (
+                  <TableRow key={p ?? "__total"} className={p === null ? "bg-gray-50 font-semibold" : undefined}>
+                    <TableCell className="text-gray-900">{p ?? "Tổng"}</TableCell>
+                    {byPersonCols.map((c) => (
+                      <TableCell key={c.label} className="text-right tabular-nums text-gray-900">
+                        {c.status ? mine.filter((o) => c.status!.includes(o.status)).length : mine.length}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </TableRoot>
+      </Card>
 
       <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
