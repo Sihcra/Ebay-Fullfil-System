@@ -40,7 +40,7 @@ async function pullSource(src: Source) {
   )
   // Staff type color + size in "Variations" and fix it there, so both follow the sheet on every pull.
   const refreshVariation = conn.prepare(
-    `UPDATE orders SET sheet_color = ?, color = ?, size = ?
+    `UPDATE orders SET sheet_color = ?, color = ?, size = ?, order_date = COALESCE(?, order_date)
      WHERE source_id = ? AND order_id = ? AND item_number = ? AND line_no = ?`,
   )
   // The sheet's own design tab, read before the transaction so a network error leaves nothing half-written.
@@ -59,7 +59,7 @@ async function pullSource(src: Source) {
         refresh.run(o.sheetRow, o.sheetStatus, o.shipService, o.tracking, o.tracking, src.id, o.orderId, o.itemNumber, o.lineNo)
         updated++
       }
-      if (staff) refreshVariation.run(o.color, o.color, o.size, src.id, o.orderId, o.itemNumber, o.lineNo)
+      if (staff) refreshVariation.run(o.color, o.color, o.size, o.orderDate, src.id, o.orderId, o.itemNumber, o.lineNo)
     }
     // An empty read keeps the old copy, as with the shared ITEM.
     if (ownDesigns.length > 0) {

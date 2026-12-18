@@ -2,6 +2,9 @@ import { PageHeader } from "@/components/Sidebar"
 import { listOrders, listSources } from "@/lib/repo"
 import { OrdersTable } from "./OrdersTable"
 
+// The status filter comes from the URL: render per request, no instant shell.
+export const instant = false
+
 export default async function OrdersPage({ searchParams }: PageProps<"/orders">) {
   const { status } = await searchParams
   return (

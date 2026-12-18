@@ -12,14 +12,23 @@ export function isDienSheet(header: string[]) {
   return h.includes("Order ID") || (h.includes("Order") && h.includes("TRACKING"))
 }
 
-type Address = Pick<SheetOrder, "firstName" | "lastName" | "address1" | "address2" | "city" | "state" | "zip" | "country">
+// soldDate: SOLD EBAY "Date" (mm/dd/yyyy) as yyyy-mm-dd, used when the staff sheet leaves its date empty.
+type Address = Pick<SheetOrder, "firstName" | "lastName" | "address1" | "address2" | "city" | "state" | "zip" | "country"> & {
+  soldDate: string | null
+}
+
+/** "mm/dd/yyyy" -> "yyyy-mm-dd". */
+export function parseMdy(s: string): string | null {
+  const m = s.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : null
+}
 
 /** SOLD EBAY "Data" rows -> address by order number. */
 export function soldEbayAddresses(values: string[][]): Map<string, Address> {
   const header = (values[0] ?? []).map((h) => h.trim())
   const at = (name: string) => header.indexOf(name)
   const c = { order: at("Order"), name: at("Name"), street: at("Street"), apt: at("Apt"), city: at("City"),
-    state: at("State"), zip: at("Zip Code"), country: at("Country") }
+    state: at("State"), zip: at("Zip Code"), country: at("Country"), date: at("Date") }
   if (c.order < 0 || c.name < 0) throw new Error("Tab Data của SOLD EBAY thiếu cột Order hoặc Name")
   const map = new Map<string, Address>()
   for (const r of values.slice(1)) {
@@ -30,6 +39,7 @@ export function soldEbayAddresses(values: string[][]): Map<string, Address> {
       ...splitName(get(c.name)),
       address1: get(c.street), address2: get(c.apt), city: get(c.city), state: get(c.state), zip: get(c.zip),
       country: countryCode(get(c.country)),
+      soldDate: parseMdy(get(c.date)),
     })
   }
   return map
@@ -88,7 +98,7 @@ export function parseDienSheet(values: string[][], startRow: number, addresses: 
     const tracking = get(c.tracking) || null
     orders.push({
       sheetRow, store: get(c.store), orderId, itemNumber, transactionId: "", lineNo, title: get(c.title),
-      orderDate: parseDmy(get(c.date)), phone: "", ...addr, ...splitVariation(get(c.variation)),
+      phone: "", ...addr, orderDate: parseDmy(get(c.date)) ?? addr.soldDate, ...splitVariation(get(c.variation)),
       quantity: Math.max(1, Number.parseInt(get(c.quantity), 10) || 1),
       shipService: get(c.carrier), tracking, sheetStatus: get(c.status),
       // Diễn's TRẠNG THÁI is a delivery note, not "handled outside the app": only tracking settles an order.
