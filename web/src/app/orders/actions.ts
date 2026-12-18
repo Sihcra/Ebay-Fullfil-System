@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { catalogSheetId, importCatalog } from "@/lib/catalog"
-import { saveOrderColor, syncOrderLinksToItem } from "@/lib/itemColor"
+import { saveOrderColor, syncOrderLinksToItem, writeItemLarge } from "@/lib/itemColor"
 import { checkMango, type MangoCheckResult } from "@/lib/mangoCheck"
 import { pullAllSources, type PullResult } from "@/lib/pull"
 import { createExport, updateOrder, type ExportResult, type OrderEdit } from "@/lib/repo"
@@ -44,8 +44,15 @@ export async function updateOrderAction(id: number, edit: OrderEdit) {
   if (!result.ok) return result
   // Design links typed here also go to ITEM so every order of the item gets them.
   const links = await syncOrderLinksToItem(id)
+  if (!links.ok) {
+    revalidatePath("/", "layout")
+    return { ok: false as const, error: `Đã lưu cho đơn, nhưng ${links.error}` }
+  }
+  // "Lớn" also goes to ITEM column E so every order of the item prints large.
+  const large = edit.production_config === "large" ? await writeItemLarge(id) : null
   revalidatePath("/", "layout")
-  return links.ok ? { ok: true as const, note: links.note } : { ok: false as const, error: `Đã lưu cho đơn, nhưng ${links.error}` }
+  if (large && !large.ok) return { ok: false as const, error: `Đã lưu cho đơn, nhưng ${large.error}` }
+  return { ok: true as const, note: [links.note, large?.note].filter(Boolean).join(" ") }
 }
 
 /** Color picked on the order page: saved on the order and in ITEM column F. */

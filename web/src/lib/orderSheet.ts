@@ -27,6 +27,7 @@ export type SheetOrder = {
   tracking: string | null
   sheetStatus: string
   status: "new" | "exported" | "synced"
+  buyerNote?: string | null // what the buyer wrote at checkout ("Buyer Note" / SOLD EBAY "Order Note")
 }
 
 const COL = {
@@ -49,6 +50,7 @@ const COL = {
   tracking: "Tracking Number",
   transactionId: "Transaction ID",
   sheetStatus: "TRẠNG THÁI",
+  buyerNote: "Buyer Note",
 } as const
 
 const REQUIRED: (keyof typeof COL)[] = ["orderId", "itemNumber"]
@@ -162,6 +164,7 @@ export function parseOrderSheet(values: string[][]): ParseResult {
       tracking,
       sheetStatus,
       status: initialStatus(tracking, sheetStatus),
+      buyerNote: get("buyerNote") || null,
     })
   })
   return { orders, skipped }

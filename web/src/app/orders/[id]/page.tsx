@@ -85,6 +85,11 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
         </nav>
       )}
 
+      {row.buyer_note?.trim() && (
+        <Callout variant="warning" title="Ghi chú của khách" className="mb-6">
+          <span className="whitespace-pre-wrap">{row.buyer_note.trim()}</span>
+        </Callout>
+      )}
       {r.review && (
         <Callout variant="error" title="Cần xem xét" className="mb-6">
           {r.review.replace(/\.+$/, "")}. Sửa thông tin bên dưới, hoặc đánh dấu &quot;Đã xem xét xong&quot; để cho phép xuất CSV.

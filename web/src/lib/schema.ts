@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS orders (
   note TEXT,                      -- free note typed in the app
   color_manual TEXT,              -- shirt color typed in the app; wins over ITEM
   sheet_color TEXT,               -- color from a staff sheet's "Variations"; wins over ITEM when SizeTT knows it
+  buyer_note TEXT,                -- note the buyer wrote at checkout, from the sheet
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (source_id, order_id, item_number, line_no)
 );
@@ -104,7 +105,7 @@ export function openDb(file: string): DatabaseSync {
   addMissingColumns(conn, "orders", {
     store: "TEXT", title: "TEXT", transaction_id: "TEXT", ship_service: "TEXT", sheet_row: "INTEGER", sheet_status: "TEXT",
     mango_status: "TEXT", mango_checked_at: "TEXT", mango_note: "TEXT",
-    review_ok: "INTEGER NOT NULL DEFAULT 0", note: "TEXT", color_manual: "TEXT", sheet_color: "TEXT",
+    review_ok: "INTEGER NOT NULL DEFAULT 0", note: "TEXT", color_manual: "TEXT", sheet_color: "TEXT", buyer_note: "TEXT",
   })
   addMissingColumns(conn, "sheet_sources", { start_row: "INTEGER", item_tab: "TEXT" })
   addMissingColumns(conn, "designs", { color: "TEXT", note: "TEXT" })

@@ -19,6 +19,7 @@ type OrderRow = DesignFiles & {
   review_ok: number
   note: string | null
   color_manual: string | null
+  buyer_note: string | null
   mango_checked_at: string | null
   ship_service: string | null
   transaction_id: string | null
@@ -68,6 +69,7 @@ export type OrderView = {
   backUrl: string | null
   status: OrderStatus
   tracking: string | null
+  buyerNote: string | null
 }
 
 const all = <T,>(sql: string, ...params: (string | number | null)[]) =>
@@ -137,6 +139,7 @@ export function listOrders(): OrderView[] {
     backUrl: r.back_url,
     status: r.status as OrderStatus,
     tracking: row.tracking,
+    buyerNote: row.buyer_note?.trim() || null,
   }))
 }
 

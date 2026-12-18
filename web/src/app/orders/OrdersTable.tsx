@@ -329,7 +329,13 @@ export function OrdersTable({
               return (
                 <TableRow
                   key={key}
-                  className="cursor-pointer hover:bg-gray-50"
+                  // Orange = the buyer left a note at checkout; open the order to read it.
+                  className={
+                    o.buyerNote
+                      ? "cursor-pointer bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/10 dark:hover:bg-orange-500/20"
+                      : "cursor-pointer hover:bg-gray-50"
+                  }
+                  title={o.buyerNote ? `Ghi chú của khách: ${o.buyerNote}` : undefined}
                   onMouseEnter={(e) => showHover(o, e.currentTarget)}
                   onMouseLeave={hideHover}
                   onClick={(e) => {
@@ -356,6 +362,7 @@ export function OrdersTable({
                   <TableCell>
                     <Badge variant={statusVariant[o.status]} title={o.review ?? undefined}>{statusLabel[o.status]}</Badge>
                     {o.review && <span className="mt-1 block max-w-56 truncate text-xs text-red-600">{o.review}</span>}
+                    {o.buyerNote && <span className="mt-1 block max-w-56 truncate text-xs text-orange-600">Khách ghi chú: {o.buyerNote}</span>}
                   </TableCell>
                   <TableCell>{o.itemNumber}</TableCell>
                   <TableCell>{o.date}</TableCell>

@@ -50,6 +50,49 @@ export async function saveOrderColor(orderId: number, color: string): Promise<Sa
   return { ok: true, itemRows: rows.length }
 }
 
+/**
+ * "Lớn" picked as the print size on an order: write "large" into ITEM column E on every row of the item
+ * (kept in front of a note already there), or append a row when ITEM has none, so later orders get it too.
+ */
+export async function writeItemLarge(orderId: number): Promise<{ ok: true; note: string } | { ok: false; error: string }> {
+  const conn = db()
+  const order = conn
+    .prepare("SELECT item_number, color_manual, front_url, back_url, mockup_front_url FROM orders WHERE id = ?")
+    .get(orderId) as OrderLinks | undefined
+  if (!order) return { ok: false, error: "Không tìm thấy đơn." }
+  const item = order.item_number.trim()
+  const sheet = catalogSheetId()
+  if (!sheet) return { ok: true, note: "Chưa có sheet ITEM ở trang Cài đặt nên khổ Lớn chỉ lưu cho đơn." }
+  const design = conn.prepare("SELECT * FROM designs WHERE item_number = ?").get(item) as
+    | (Record<LinkKey, string | null> & { color: string | null; note: string | null })
+    | undefined
+  let note: string
+  try {
+    const cols = await readTab(sheet, "ITEM", "A:E")
+    const rows = cols.flatMap((r, i) => ((r[0] ?? "").trim() === item ? [{ row: i + 1, e: (r[4] ?? "").trim() }] : []))
+    if (rows.length > 0) {
+      let written = 0
+      for (const { row, e } of rows) {
+        if (/\blarge\b/i.test(e)) continue
+        await writeCell(sheet, "ITEM", `E${row}`, e ? `large ${e}` : "large")
+        written++
+      }
+      note = written ? `Đã ghi "large" vào cột E ở ${written} dòng ITEM.` : "ITEM đã ghi large sẵn."
+    } else {
+      const link = (k: LinkKey) => (order[k] || design?.[k] || "").trim()
+      const c = (order.color_manual || design?.color || "").replace(/^[=+@-]+/, "").trim()
+      await appendRows(sheet, "ITEM", [[item, link("front_url"), link("back_url"), link("mockup_front_url"), "large", c, "Nhập tay"]])
+      note = `Item ${item} chưa có trong ITEM, đã thêm dòng mới ghi large.`
+    }
+  } catch (e) {
+    return { ok: false, error: `Ghi ITEM lỗi: ${(e as Error).message}` }
+  }
+  conn.prepare("INSERT INTO designs (item_number) VALUES (?) ON CONFLICT (item_number) DO NOTHING").run(item)
+  const old = design?.note?.trim() ?? ""
+  if (!/\blarge\b/i.test(old)) conn.prepare("UPDATE designs SET note = ? WHERE item_number = ?").run(old ? `large ${old}` : "large", item)
+  return { ok: true, note }
+}
+
 const LINK_COLUMNS = { front_url: "B", back_url: "C", mockup_front_url: "D" } as const
 type LinkKey = keyof typeof LINK_COLUMNS
 const LINK_KEYS = Object.keys(LINK_COLUMNS) as LinkKey[]

@@ -38,6 +38,10 @@ async function pullSource(src: Source) {
        status = CASE WHEN ? IS NOT NULL AND tracking IS NULL THEN 'synced' ELSE status END
      WHERE source_id = ? AND order_id = ? AND item_number = ? AND line_no = ?`,
   )
+  // The buyer's checkout note follows the sheet.
+  const setBuyerNote = conn.prepare(
+    "UPDATE orders SET buyer_note = ? WHERE source_id = ? AND order_id = ? AND item_number = ? AND line_no = ?",
+  )
   // Staff type color + size in "Variations" and fix it there, so both follow the sheet on every pull.
   const refreshVariation = conn.prepare(
     `UPDATE orders SET sheet_color = ?, color = ?, size = ?, order_date = COALESCE(?, order_date)
@@ -59,6 +63,7 @@ async function pullSource(src: Source) {
         refresh.run(o.sheetRow, o.sheetStatus, o.shipService, o.tracking, o.tracking, src.id, o.orderId, o.itemNumber, o.lineNo)
         updated++
       }
+      setBuyerNote.run(o.buyerNote ?? null, src.id, o.orderId, o.itemNumber, o.lineNo)
       if (staff) refreshVariation.run(o.color, o.color, o.size, o.orderDate, src.id, o.orderId, o.itemNumber, o.lineNo)
     }
     // An empty read keeps the old copy, as with the shared ITEM.

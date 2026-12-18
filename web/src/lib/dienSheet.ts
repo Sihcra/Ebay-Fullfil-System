@@ -13,7 +13,7 @@ export function isDienSheet(header: string[]) {
 }
 
 // soldDate: SOLD EBAY "Date" (mm/dd/yyyy) as yyyy-mm-dd, used when the staff sheet leaves its date empty.
-type Address = Pick<SheetOrder, "firstName" | "lastName" | "address1" | "address2" | "city" | "state" | "zip" | "country"> & {
+type Address = Pick<SheetOrder, "firstName" | "lastName" | "address1" | "address2" | "city" | "state" | "zip" | "country" | "buyerNote"> & {
   soldDate: string | null
 }
 
@@ -28,7 +28,7 @@ export function soldEbayAddresses(values: string[][]): Map<string, Address> {
   const header = (values[0] ?? []).map((h) => h.trim())
   const at = (name: string) => header.indexOf(name)
   const c = { order: at("Order"), name: at("Name"), street: at("Street"), apt: at("Apt"), city: at("City"),
-    state: at("State"), zip: at("Zip Code"), country: at("Country"), date: at("Date") }
+    state: at("State"), zip: at("Zip Code"), country: at("Country"), date: at("Date"), note: at("Order Note") }
   if (c.order < 0 || c.name < 0) throw new Error("Tab Data của SOLD EBAY thiếu cột Order hoặc Name")
   const map = new Map<string, Address>()
   for (const r of values.slice(1)) {
@@ -40,6 +40,7 @@ export function soldEbayAddresses(values: string[][]): Map<string, Address> {
       address1: get(c.street), address2: get(c.apt), city: get(c.city), state: get(c.state), zip: get(c.zip),
       country: countryCode(get(c.country)),
       soldDate: parseMdy(get(c.date)),
+      buyerNote: get(c.note) || null,
     })
   }
   return map
