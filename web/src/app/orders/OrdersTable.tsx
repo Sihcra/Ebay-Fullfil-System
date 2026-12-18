@@ -8,7 +8,7 @@ import { Button } from "@/components/tremor/Button"
 import { Card } from "@/components/tremor/Card"
 import { Input } from "@/components/tremor/Input"
 import { SelectNative } from "@/components/tremor/SelectNative"
-import { RiDownloadCloud2Line, RiFileDownloadLine, RiFilter3Line, RiShieldCheckLine } from "@remixicon/react"
+import { RiArrowDownSLine, RiDownloadCloud2Line, RiFileDownloadLine, RiFilter3Line, RiShieldCheckLine } from "@remixicon/react"
 import {
   Table,
   TableBody,
@@ -43,7 +43,18 @@ export function OrdersTable({
   const [status, setStatus] = useState(initialStatus)
   const [store, setStore] = useState("")
   const [source, setSource] = useState("")
-  const [pullFrom, setPullFrom] = useState("")
+  const [pullMenu, setPullMenu] = useState(false)
+  const pull = (sourceId?: number) => {
+    setPullMenu(false)
+    startPull(async () => {
+      const res = await pullOrdersAction(sourceId)
+      setMessage(
+        res.ok
+          ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}${res.waiting ? `, ${res.waiting} đơn đang chờ địa chỉ trong SOLD EBAY` : ""}.${res.catalogNote ? ` ${res.catalogNote}.` : ""}` }
+          : { ok: false, text: res.error },
+      )
+    })
+  }
   const [q, setQ] = useState("")
   const [sort, setSort] = useState<"newest" | "oldest">("newest")
   const [pageSize, setPageSize] = useState(50)
@@ -112,32 +123,55 @@ export function OrdersTable({
             onChange={(e) => resetPage(setQ)(e.target.value)}
           />
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <SelectNative aria-label="Kéo đơn của ai" className="w-36" value={pullFrom} onChange={(e) => setPullFrom(e.target.value)}>
-              <option value="">Kéo tất cả</option>
-              {sources.map((s) => (
-                <option key={s.id} value={s.id}>
-                  Kéo {s.name}
-                </option>
-              ))}
-            </SelectNative>
-            <Button
-              variant="secondary"
-              isLoading={pulling}
-              loadingText="Đang kéo đơn..."
-              onClick={() =>
-                startPull(async () => {
-                  const res = await pullOrdersAction(pullFrom ? Number(pullFrom) : undefined)
-                  setMessage(
-                    res.ok
-                      ? { ok: true, text: `Đã kéo ${res.added} đơn mới, cập nhật ${res.updated} đơn đã có${res.skipped ? `, bỏ qua ${res.skipped} dòng thiếu order number` : ""}${res.waiting ? `, ${res.waiting} đơn đang chờ địa chỉ trong SOLD EBAY` : ""}.${res.catalogNote ? ` ${res.catalogNote}.` : ""}` }
-                      : { ok: false, text: res.error },
-                  )
-                })
-              }
+            {/* One split button: the main part pulls every sheet, the arrow opens a menu to pull one person's sheet. */}
+            <div
+              className="relative flex"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setPullMenu(false)
+              }}
+              onKeyDown={(e) => e.key === "Escape" && setPullMenu(false)}
             >
-              <RiDownloadCloud2Line className="size-4" aria-hidden="true" />
-              Kéo đơn từ sheet
-            </Button>
+              <Button
+                variant="secondary"
+                className="rounded-r-none"
+                isLoading={pulling}
+                loadingText="Đang kéo đơn..."
+                title="Kéo đơn mới từ tất cả sheet"
+                onClick={() => pull()}
+              >
+                <RiDownloadCloud2Line className="size-4" aria-hidden="true" />
+                Kéo đơn
+              </Button>
+              <Button
+                variant="secondary"
+                className="-ml-px rounded-l-none px-2"
+                disabled={pulling}
+                aria-label="Chỉ kéo đơn của một người"
+                aria-haspopup="menu"
+                aria-expanded={pullMenu}
+                onClick={() => setPullMenu((v) => !v)}
+              >
+                <RiArrowDownSLine className="size-4" aria-hidden="true" />
+              </Button>
+              {pullMenu && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-20 mt-1 min-w-44 rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-800 dark:bg-gray-950"
+                >
+                  {sources.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="menuitem"
+                      className="block w-full whitespace-nowrap rounded-md px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-900"
+                      onClick={() => pull(s.id)}
+                    >
+                      Chỉ kéo {s.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <Button
               variant="secondary"
               isLoading={checking}
