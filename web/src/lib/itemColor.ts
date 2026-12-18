@@ -93,6 +93,34 @@ export async function writeItemLarge(orderId: number): Promise<{ ok: true; note:
   return { ok: true, note }
 }
 
+/** Strip the word "large" from an ITEM note, keeping anything else written there. */
+export const withoutLarge = (note: string) => note.replace(/\blarge\b/gi, "").replace(/\s{2,}/g, " ").trim()
+
+/** "Thường" picked on an order: remove "large" from ITEM column E on every row of the item, other notes stay. */
+export async function clearItemLarge(orderId: number): Promise<{ ok: true; note: string } | { ok: false; error: string }> {
+  const conn = db()
+  const order = conn.prepare("SELECT item_number FROM orders WHERE id = ?").get(orderId) as { item_number: string } | undefined
+  if (!order) return { ok: false, error: "Không tìm thấy đơn." }
+  const item = order.item_number.trim()
+  const sheet = catalogSheetId()
+  if (!sheet) return { ok: true, note: "" }
+  let written = 0
+  try {
+    const cols = await readTab(sheet, "ITEM", "A:E")
+    for (const [i, r] of cols.entries()) {
+      const e = (r[4] ?? "").trim()
+      if ((r[0] ?? "").trim() !== item || !/\blarge\b/i.test(e)) continue
+      await writeCell(sheet, "ITEM", `E${i + 1}`, withoutLarge(e))
+      written++
+    }
+  } catch (e) {
+    return { ok: false, error: `Ghi ITEM lỗi: ${(e as Error).message}` }
+  }
+  const d = conn.prepare("SELECT note FROM designs WHERE item_number = ?").get(item) as { note: string | null } | undefined
+  if (d?.note) conn.prepare("UPDATE designs SET note = ? WHERE item_number = ?").run(withoutLarge(d.note) || null, item)
+  return { ok: true, note: written ? `Đã bỏ "large" ở cột E của ${written} dòng ITEM.` : "" }
+}
+
 const LINK_COLUMNS = { front_url: "B", back_url: "C", mockup_front_url: "D" } as const
 type LinkKey = keyof typeof LINK_COLUMNS
 const LINK_KEYS = Object.keys(LINK_COLUMNS) as LinkKey[]

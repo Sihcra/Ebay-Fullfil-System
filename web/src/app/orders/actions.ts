@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { catalogSheetId, importCatalog } from "@/lib/catalog"
-import { saveOrderColor, syncOrderLinksToItem, writeItemLarge } from "@/lib/itemColor"
+import { clearItemLarge, saveOrderColor, syncOrderLinksToItem, writeItemLarge } from "@/lib/itemColor"
 import { checkMango, type MangoCheckResult } from "@/lib/mangoCheck"
 import { pullAllSources, type PullResult } from "@/lib/pull"
 import { createExport, updateOrder, type ExportResult, type OrderEdit } from "@/lib/repo"
@@ -49,7 +49,11 @@ export async function updateOrderAction(id: number, edit: OrderEdit) {
     return { ok: false as const, error: `Đã lưu cho đơn, nhưng ${links.error}` }
   }
   // "Lớn" also goes to ITEM column E so every order of the item prints large.
-  const large = edit.production_config === "large" ? await writeItemLarge(id) : null
+  // "Thường" takes it back out of column E (other notes there stay).
+  const large =
+    edit.production_config === "large" ? await writeItemLarge(id)
+    : edit.production_config === "normal" ? await clearItemLarge(id)
+    : null
   revalidatePath("/", "layout")
   if (large && !large.ok) return { ok: false as const, error: `Đã lưu cho đơn, nhưng ${large.error}` }
   return { ok: true as const, note: [links.note, large?.note].filter(Boolean).join(" ") }
