@@ -50,6 +50,7 @@ export type OrderInput = DesignFiles & {
   item_number: string
   color: string | null // guessed from the eBay title, only a suggestion
   color_manual?: string | null // typed by a person on the order page
+  sheet_color?: string | null // typed by staff in their sheet's "Variations"
   size: string | null
   sku: string | null
   production_config?: string
@@ -86,7 +87,10 @@ export function resolveOrder(
     mockup_back_url: pick("mockup_back_url"),
   }
   // The title guess is never used on its own: a person confirms it by typing the color on the order.
-  const color = order.color_manual?.trim() || d?.color?.trim() || null
+  // A staff sheet's "Variations" color counts when SizeTT knows it with the order's size; otherwise ITEM's color.
+  const sheetColor = order.sheet_color?.trim() || null
+  const sheetColorKnown = Boolean(sheetColor && order.size && skuMap.has(skuKey(sheetColor, order.size)))
+  const color = order.color_manual?.trim() || (sheetColorKnown ? sheetColor : null) || d?.color?.trim() || null
   const colorSuggestion = color ? null : order.color?.trim() || null
   const sku = order.sku || (color && order.size ? skuMap.get(skuKey(color, order.size)) ?? null : null)
 

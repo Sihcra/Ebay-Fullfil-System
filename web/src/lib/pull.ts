@@ -19,7 +19,8 @@ export const ownItemTab = (tabs: { title: string }[]) => tabs.find((t) => t.titl
 async function pullSource(src: Source) {
   const values = await readTab(src.spreadsheet_id, src.tab)
   // Diễn's sheet has no buyer address: it comes from SOLD EBAY, and orders not there yet wait for a later pull.
-  const { orders, skipped, waiting } = isDienSheet(values[0] ?? [])
+  const staff = isDienSheet(values[0] ?? [])
+  const { orders, skipped, waiting } = staff
     ? parseDienSheet(values, src.start_row ?? 2, soldEbayAddresses(await readTab(SOLD_EBAY_ID, SOLD_EBAY_TAB)))
     : { ...parseOrderSheet(values), waiting: 0 }
   const conn = db()
@@ -35,6 +36,11 @@ async function pullSource(src: Source) {
     `UPDATE orders SET sheet_row = ?, sheet_status = ?, ship_service = ?,
        tracking = COALESCE(tracking, ?),
        status = CASE WHEN ? IS NOT NULL AND tracking IS NULL THEN 'synced' ELSE status END
+     WHERE source_id = ? AND order_id = ? AND item_number = ? AND line_no = ?`,
+  )
+  // Staff type color + size in "Variations" and fix it there, so both follow the sheet on every pull.
+  const refreshVariation = conn.prepare(
+    `UPDATE orders SET sheet_color = ?, color = ?, size = ?
      WHERE source_id = ? AND order_id = ? AND item_number = ? AND line_no = ?`,
   )
   // The sheet's own design tab, read before the transaction so a network error leaves nothing half-written.
@@ -53,6 +59,7 @@ async function pullSource(src: Source) {
         refresh.run(o.sheetRow, o.sheetStatus, o.shipService, o.tracking, o.tracking, src.id, o.orderId, o.itemNumber, o.lineNo)
         updated++
       }
+      if (staff) refreshVariation.run(o.color, o.color, o.size, src.id, o.orderId, o.itemNumber, o.lineNo)
     }
     // An empty read keeps the old copy, as with the shared ITEM.
     if (ownDesigns.length > 0) {

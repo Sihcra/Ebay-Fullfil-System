@@ -101,3 +101,11 @@ test("a color typed on the order is used for the SKU", () => {
   assert.equal(r.sku, "5000BK002XL")
   assert.equal(r.status, "ready")
 })
+
+test("a staff Variations color SizeTT knows wins over the ITEM color; an unknown one does not", () => {
+  const r = resolveOrder({ ...base, item_number: "444", size: "XL", sheet_color: "S Ash" }, designs, skuMap)
+  assert.equal(r.sku, "18000AH000XL")
+  assert.equal(r.status, "ready")
+  const u = resolveOrder({ ...base, item_number: "111", sheet_color: "Sw Black" }, designs, skuMap)
+  assert.equal(u.color, "Black") // falls back to ITEM
+})
