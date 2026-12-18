@@ -67,9 +67,10 @@ export function parseDienSheet(values: string[][], startRow: number, addresses: 
   const header = (values[0] ?? []).map((h) => h.trim())
   // Each staff member names some columns differently: Diễn's name first, then Tâm's.
   const at = (...names: string[]) => names.map((n) => header.indexOf(n)).find((i) => i >= 0) ?? -1
-  const c = { store: at("Profile", "ACC"), date: at("Date"), orderId: at("Order ID", "Order"),
-    itemNumber: at("Item Number", "ID"), title: at("Title"), variation: at("Variations", "Size Mau"),
-    tracking: at("TRACKING"), quantity: at("Quantity"), carrier: at("CARRIER"), status: at("TRẠNG THÁI") }
+  // Châm writes "DATE", "Id item" and "HÃNG".
+  const c = { store: at("Profile", "ACC"), date: at("Date", "DATE"), orderId: at("Order ID", "Order"),
+    itemNumber: at("Item Number", "ID", "Id item"), title: at("Title"), variation: at("Variations", "Size Mau"),
+    tracking: at("TRACKING"), quantity: at("Quantity"), carrier: at("CARRIER", "HÃNG"), status: at("TRẠNG THÁI") }
   // Tâm's date sits in column A, whose header cell holds a link instead of "Date".
   if (c.date < 0) c.date = 0
   if (c.orderId < 0 || c.itemNumber < 0) throw new Error("Sheet thiếu cột: Order ID, Item Number")
