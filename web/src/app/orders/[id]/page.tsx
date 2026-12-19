@@ -55,7 +55,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const status = r.status as OrderStatus
 
   return (
-    <OrderColorProvider orderId={row.id} colors={shirtColors()} saved={r.color ?? ""} suggestion={r.colorSuggestion}>
+    <OrderColorProvider orderId={row.id} colors={shirtColors()} saved={r.color ?? ""} inItem={Boolean(design?.color)} suggestion={r.colorSuggestion}>
       <Link href="/orders" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900">
         <RiArrowLeftLine className="size-4" aria-hidden="true" /> Đơn hàng
       </Link>
