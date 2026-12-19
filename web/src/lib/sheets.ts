@@ -154,3 +154,15 @@ export async function driveDownload(url: string): Promise<Buffer> {
   if (!res.ok) throw new Error(`Tải bản cũ lỗi ${res.status}`)
   return Buffer.from(await res.arrayBuffer())
 }
+
+/** Write many single cells in one request, entered as if typed (so "2026-12-19" becomes a date). */
+export async function writeCells(id: string, tab: string, cells: { cell: string; value: string }[]): Promise<void> {
+  if (cells.length === 0) return
+  await call(`${API}/${id}/values:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({
+      valueInputOption: "USER_ENTERED",
+      data: cells.map((c) => ({ range: `${quoteTab(tab)}!${c.cell}`, values: [[c.value]] })),
+    }),
+  })
+}
