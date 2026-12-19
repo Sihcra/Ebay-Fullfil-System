@@ -86,10 +86,10 @@ export function spreadsheetIdFrom(input: string): string | null {
 const quoteTab = (tab: string) => `'${tab.replace(/'/g, "''")}'`
 
 export async function spreadsheetInfo(id: string) {
-  const r = await call<{ properties: { title: string }; sheets: { properties: { title: string; gridProperties: { rowCount: number; columnCount: number } } }[] }>(
-    `${API}/${id}?fields=properties.title,sheets.properties(title,gridProperties)`,
+  const r = await call<{ properties: { title: string; locale?: string }; sheets: { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } } }[] }>(
+    `${API}/${id}?fields=properties(title,locale),sheets.properties(sheetId,title,gridProperties)`,
   )
-  return { title: r.properties.title, tabs: r.sheets.map((s) => s.properties) }
+  return { title: r.properties.title, locale: r.properties.locale, tabs: r.sheets.map((s) => s.properties) }
 }
 
 /** All values of a tab (or A1 range inside it) as strings, formatted as shown in the sheet. */
@@ -130,4 +130,39 @@ export async function listDriveFolder(folderId: string): Promise<DriveItem[]> {
     `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType,imageMediaMetadata(width,height))&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true`,
   )
   return r.files.map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, width: f.imageMediaMetadata?.width, height: f.imageMediaMetadata?.height }))
+}
+
+export type DriveRevision = { id: string; modifiedTime: string; exportLinks?: Record<string, string> }
+
+/** Saved versions of a Drive file, oldest first (Google keeps fewer of the old ones as they age). */
+export async function driveRevisions(fileId: string): Promise<DriveRevision[]> {
+  const out: DriveRevision[] = []
+  let page = ""
+  do {
+    const r = await call<{ revisions: DriveRevision[]; nextPageToken?: string }>(
+      `https://www.googleapis.com/drive/v3/files/${fileId}/revisions?fields=nextPageToken,revisions(id,modifiedTime,exportLinks)&pageSize=200${page ? `&pageToken=${page}` : ""}`,
+    )
+    out.push(...r.revisions)
+    page = r.nextPageToken ?? ""
+  } while (page)
+  return out
+}
+
+/** Download one export of a revision (e.g. its xlsx link) as bytes. */
+export async function driveDownload(url: string): Promise<Buffer> {
+  const res = await fetch(url, { headers: { authorization: `Bearer ${await accessToken()}` } })
+  if (!res.ok) throw new Error(`Tải bản cũ lỗi ${res.status}`)
+  return Buffer.from(await res.arrayBuffer())
+}
+
+/** Write many single cells in one request, entered as if typed (so "2026-12-19" becomes a date). */
+export async function writeCells(id: string, tab: string, cells: { cell: string; value: string }[]): Promise<void> {
+  if (cells.length === 0) return
+  await call(`${API}/${id}/values:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({
+      valueInputOption: "USER_ENTERED",
+      data: cells.map((c) => ({ range: `${quoteTab(tab)}!${c.cell}`, values: [[c.value]] })),
+    }),
+  })
 }

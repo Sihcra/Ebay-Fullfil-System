@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS designs (
   front_url TEXT, back_url TEXT,
   mockup_front_url TEXT, mockup_back_url TEXT,
   color TEXT,                     -- ITEM column F, e.g. "S ASH"
-  note TEXT                       -- ITEM column E: "large" or a note that needs review
+  note TEXT,                      -- ITEM column E: "large" or a note that needs review
+  design_date TEXT                -- yyyy-mm-dd from ITEM's DATE column, or the day the app added the design
 );
 
 -- A staff sheet's own ITEM tab (each person keeps their own design files).
@@ -108,7 +109,7 @@ export function openDb(file: string): DatabaseSync {
     review_ok: "INTEGER NOT NULL DEFAULT 0", note: "TEXT", color_manual: "TEXT", sheet_color: "TEXT", buyer_note: "TEXT",
   })
   addMissingColumns(conn, "sheet_sources", { start_row: "INTEGER", item_tab: "TEXT" })
-  addMissingColumns(conn, "designs", { color: "TEXT", note: "TEXT" })
+  addMissingColumns(conn, "designs", { color: "TEXT", note: "TEXT", design_date: "TEXT" })
   return conn
 }
 

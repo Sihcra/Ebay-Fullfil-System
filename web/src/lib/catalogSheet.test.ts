@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { parseItemTab, parseSizeTab, productionConfigOf, reviewReason } from "./catalogSheet.ts"
+import { parseItemTab, parseSizeTab, sheetDate, productionConfigOf, reviewReason } from "./catalogSheet.ts"
 import { skuKey } from "./match.ts"
 
 const D = (id: string) => `https://drive.google.com/file/d/${id}/view`
@@ -17,7 +17,7 @@ test("ITEM rows map columns and skip junk", () => {
   assert.equal(rows.length, 3)
   assert.deepEqual(rows[0], {
     item_number: "100000000001", front_url: D("f1"), back_url: null, mockup_front_url: null, mockup_back_url: null,
-    note: null, color: "BLACK",
+    note: null, color: "BLACK", design_date: null,
   })
   assert.equal(rows[1].back_url, D("b2"))
   assert.equal(rows[1].note, "large")
@@ -53,4 +53,28 @@ test("SizeTT labels become lookup keys", () => {
   assert.equal(rows.length, 2)
   assert.equal(rows.find((r) => r.key === skuKey("S ASH", "xl"))?.sku, "18000AH000XL")
   assert.equal(rows.find((r) => r.key === skuKey("black", "S"))?.sku, "5000BK0000S")
+})
+
+test("shared ITEM with DATE in column A: columns move one right, date read", () => {
+  const rows = parseItemTab([
+    ["DATE", "", "Front", "back", "MK_front", "MK_BACK"],
+    ["12/19/2026", "100000000001", D("f1"), "", "", "large", "BLACK", "Mun"],
+    ["", "100000000002", D("f2"), D("b2"), "", "", "S ASH"],
+    ["2026-12-01", "100000000001", "", "", "", "", ""],
+  ])
+  assert.equal(rows.length, 2)
+  assert.deepEqual(rows[0], {
+    item_number: "100000000001", front_url: D("f1"), back_url: null, mockup_front_url: null, mockup_back_url: null,
+    note: "large", color: "BLACK", design_date: "2026-12-01",
+  })
+  assert.equal(rows[1].back_url, D("b2"))
+  assert.equal(rows[1].color, "S ASH")
+  assert.equal(rows[1].design_date, null)
+})
+
+test("sheetDate reads ISO and en_US dates only", () => {
+  assert.equal(sheetDate("2026-12-19"), "2026-12-19")
+  assert.equal(sheetDate("12/9/2026"), "2026-12-09")
+  assert.equal(sheetDate("19/12/2026"), null)
+  assert.equal(sheetDate("hôm qua"), null)
 })

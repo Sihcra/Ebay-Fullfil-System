@@ -6,6 +6,7 @@ import { Badge } from "@/components/tremor/Badge"
 import { Button } from "@/components/tremor/Button"
 import { Card } from "@/components/tremor/Card"
 import { Input } from "@/components/tremor/Input"
+import { SelectNative } from "@/components/tremor/SelectNative"
 import {
   Table,
   TableBody,
@@ -15,13 +16,15 @@ import {
   TableRoot,
   TableRow,
 } from "@/components/tremor/Table"
-import type { DesignListRow } from "@/lib/repo"
+import type { DesignListRow, DesignSort } from "@/lib/repo"
 import { driveThumb } from "@/lib/status"
 import { searchDesignsAction, updateDesignLinksAction } from "./tableActions"
 
 type DesignRow = DesignListRow
 
 const PAGE_SIZE = 50
+const dateInput = "rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-50"
+const showDay = (d: string | null) => (d ? d.split("-").reverse().join("/") : "")
 
 type Hover = { design: DesignRow; top: number; left: number; above: boolean }
 
@@ -144,6 +147,9 @@ function DesignHoverCard({ state }: { state: Hover }) {
 export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total: number } }) {
   const [q, setQ] = useState("")
   const [page, setPage] = useState(1)
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
+  const [sort, setSort] = useState<DesignSort>("date_desc")
   const [data, setData] = useState(initial)
   const [loading, startLoad] = useTransition()
   const first = useRef(true)
@@ -168,7 +174,7 @@ export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total:
     const t = setTimeout(
       () =>
         startLoad(async () => {
-          const next = await searchDesignsAction(q, page)
+          const next = await searchDesignsAction(q, page, { from, to, sort })
           if (!stale) setData(next)
         }),
       250,
@@ -177,7 +183,7 @@ export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total:
       stale = true
       clearTimeout(t)
     }
-  }, [q, page])
+  }, [q, page, from, to, sort])
 
   const rows = data.rows
   const [editing, setEditing] = useState<string | null>(null)
@@ -198,13 +204,23 @@ export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total:
             setPage(1)
           }}
         />
+        <span className="text-sm text-gray-500">Ngày design từ</span>
+        <input type="date" value={from} aria-label="Ngày design từ" className={dateInput} onChange={(e) => (setFrom(e.target.value), setPage(1))} />
+        <span className="text-sm text-gray-500">đến</span>
+        <input type="date" value={to} aria-label="Ngày design đến" className={dateInput} onChange={(e) => (setTo(e.target.value), setPage(1))} />
+        <SelectNative aria-label="Sắp xếp" className="w-44" value={sort} onChange={(e) => (setSort(e.target.value as DesignSort), setPage(1))}>
+          <option value="date_desc">Ngày mới nhất trước</option>
+          <option value="date_asc">Ngày cũ nhất trước</option>
+          <option value="item">Theo item number</option>
+        </SelectNative>
         <span className="text-sm text-gray-500">{loading ? "Đang tải..." : `${data.total} design`}</span>
       </div>
       <TableRoot>
         <Table>
           <TableHead>
             <TableRow>
-              <TableHeaderCell className="pl-4">Item number</TableHeaderCell>
+              <TableHeaderCell className="pl-4">Ngày</TableHeaderCell>
+              <TableHeaderCell>Item number</TableHeaderCell>
               <TableHeaderCell>Tên mẫu</TableHeaderCell>
               <TableHeaderCell>Front</TableHeaderCell>
               <TableHeaderCell>Back</TableHeaderCell>
@@ -217,8 +233,8 @@ export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total:
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-10 text-center text-gray-500">
-                  {q.trim() ? "Không có design nào khớp." : "Chưa có dữ liệu."}
+                <TableCell colSpan={9} className="py-10 text-center text-gray-500">
+                  {q.trim() || from || to ? "Không có design nào khớp." : "Chưa có dữ liệu."}
                 </TableCell>
               </TableRow>
             )}
@@ -229,7 +245,8 @@ export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total:
                 onMouseEnter={(e) => editing !== d.item_number && showHover(d, e.currentTarget)}
                 onMouseLeave={hideHover}
               >
-                <TableCell className="pl-4 font-medium text-gray-900">{d.item_number}</TableCell>
+                <TableCell className="pl-4 tabular-nums text-gray-600">{showDay(d.design_date)}</TableCell>
+                <TableCell className="font-medium text-gray-900">{d.item_number}</TableCell>
                 <TableCell>{d.title ?? ""}</TableCell>
                 <TableCell>
                   <FileLink url={d.front_url} />
@@ -260,7 +277,7 @@ export function DesignsTable({ initial }: { initial: { rows: DesignRow[]; total:
               </TableRow>
               {editing === d.item_number && (
                 <TableRow>
-                  <TableCell colSpan={8} className="p-0">
+                  <TableCell colSpan={9} className="p-0">
                     <DesignEditor
                       design={d}
                       onDone={(links) => {

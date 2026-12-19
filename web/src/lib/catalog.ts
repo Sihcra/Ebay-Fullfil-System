@@ -51,11 +51,11 @@ export async function importCatalog(): Promise<CatalogResult> {
   try {
     conn.exec("DELETE FROM designs; DELETE FROM sku_map;")
     const addDesign = conn.prepare(
-      `INSERT INTO designs (item_number, front_url, back_url, mockup_front_url, mockup_back_url, color, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO designs (item_number, front_url, back_url, mockup_front_url, mockup_back_url, color, note, design_date)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     for (const d of designs) {
-      addDesign.run(d.item_number, d.front_url, d.back_url, d.mockup_front_url, d.mockup_back_url, d.color, d.note)
+      addDesign.run(d.item_number, d.front_url, d.back_url, d.mockup_front_url, d.mockup_back_url, d.color, d.note, d.design_date)
     }
     const addSku = conn.prepare("INSERT INTO sku_map (key, label, sku) VALUES (?, ?, ?)")
     for (const s of skus) addSku.run(s.key, s.label, s.sku)

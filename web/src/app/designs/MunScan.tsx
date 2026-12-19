@@ -162,7 +162,7 @@ function PickFiles({ candidate: c }: { candidate: Pick }) {
     <div className="w-96 space-y-1">
       <p className="text-amber-700">{c.error}</p>
       {select("Mặt trước", front, setFront)}
-      {select("Mặt sau", back, setBack)}
+      {c.twoSided && select("Mặt sau", back, setBack)}
       <Button
         variant="secondary"
         className="mt-1"

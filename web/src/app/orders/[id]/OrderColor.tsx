@@ -8,6 +8,7 @@ import { saveOrderColorAction } from "../actions"
 type Ctx = {
   colors: string[]
   saved: string // color the order uses now ("" = none)
+  inItem: boolean // ITEM column F already holds a color; when false a guessed color still needs saving
   suggestion: string | null
   picked: string
   setPicked: (c: string) => void
@@ -30,12 +31,14 @@ export function OrderColorProvider({
   orderId,
   colors,
   saved,
+  inItem,
   suggestion,
   children,
 }: {
   orderId: number
   colors: string[]
   saved: string
+  inItem: boolean
   suggestion: string | null
   children: React.ReactNode
 }) {
@@ -56,16 +59,16 @@ export function OrderColorProvider({
     setMessage(null)
   }
   return (
-    <ColorCtx.Provider value={{ colors, saved, suggestion, picked, setPicked: pick, message, save, saving }}>
+    <ColorCtx.Provider value={{ colors, saved, inItem, suggestion, picked, setPicked: pick, message, save, saving }}>
       {children}
     </ColorCtx.Provider>
   )
 }
 
-/** Header button: enabled once a color different from the saved one is picked. */
+/** Header button: enabled once a color is picked that ITEM does not hold yet. */
 export function SaveColorButton() {
-  const { picked, saved, save, saving } = useColor()
-  const dirty = Boolean(picked) && !same(picked, saved)
+  const { picked, saved, inItem, save, saving } = useColor()
+  const dirty = Boolean(picked) && (!inItem || !same(picked, saved))
   return (
     <Button onClick={save} disabled={!dirty} isLoading={saving} loadingText="Đang lưu..." title={dirty ? `Lưu màu ${picked}` : "Chọn màu áo rồi bấm Lưu"}>
       Lưu
@@ -85,7 +88,7 @@ export function ColorSaveMessage() {
 
 /** Shirt color: a button that opens a searchable list of SizeTT colors. */
 export function ColorPicker() {
-  const { colors, saved, suggestion, picked, setPicked } = useColor()
+  const { colors, saved, inItem, suggestion, picked, setPicked } = useColor()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState("")
   const [active, setActive] = useState(0)
@@ -115,7 +118,7 @@ export function ColorPicker() {
     setOpen(false)
     setQ("")
   }
-  const dirty = Boolean(picked) && !same(picked, saved)
+  const dirty = Boolean(picked) && (!inItem || !same(picked, saved))
   const unknown = Boolean(saved) && !colors.some((c) => same(c, saved))
   const suggested = suggestion ? colors.find((c) => same(c, suggestion)) : undefined
 

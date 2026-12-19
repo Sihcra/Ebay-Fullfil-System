@@ -3,7 +3,8 @@ import { catalogSheetId } from "./catalog.ts"
 import { db } from "./db.ts"
 import { driveFileLink, driveFolderId, folderImages, isTwoSided, itemRow, parseMunTitle, pickDesignFile } from "./munDesign.ts"
 import { munTask, munTasks } from "./mun.ts"
-import { appendRows, listDriveFolder } from "./sheets.ts"
+import { appendItemRows, todayVN } from "./itemColor.ts"
+import { listDriveFolder } from "./sheets.ts"
 
 export type MunPreview =
   | {
@@ -23,6 +24,7 @@ export type MunPreview =
 export type PickByHand = {
   ok: false
   pick: true
+  twoSided: boolean // Mun task over 1 token; otherwise only the front is picked
   error: string
   item_number: string
   print: "S" | "L"
@@ -50,6 +52,7 @@ export async function previewMunDesign(title: string, folderLink: string, token?
     return {
       ok: false,
       pick: true,
+      twoSided,
       error: twoSided ? `In 2 mặt (task ${token} token), chọn file mặt trước và mặt sau.` : `${"error" in pick ? pick.error : ""} Chọn file bằng tay.`,
       ...t,
       files: images.map((f) => ({ id: f.id, name: f.name, size: f.width && f.height ? `${f.width}x${f.height}` : "" })),
@@ -72,15 +75,15 @@ async function writeRows(items: Ready[]): Promise<WriteResult> {
   if (!id) return { ok: false, error: "Chưa có sheet ITEM. Thêm ở trang Cài đặt." }
   let range
   try {
-    range = (await appendRows(id, "ITEM", fresh.map((p) => p.row))).updatedRange
+    range = (await appendItemRows(id, fresh.map((p) => p.row))).updatedRange
   } catch (e) {
     return { ok: false, error: `Ghi vào ITEM lỗi: ${(e as Error).message}` }
   }
   const add = db().prepare(
-    `INSERT INTO designs (item_number, front_url, back_url, mockup_front_url, mockup_back_url, color, note)
-     VALUES (?, ?, NULL, NULL, NULL, ?, ?) ON CONFLICT (item_number) DO NOTHING`,
+    `INSERT INTO designs (item_number, front_url, back_url, mockup_front_url, mockup_back_url, color, note, design_date)
+     VALUES (?, ?, NULL, NULL, NULL, ?, ?, ?) ON CONFLICT (item_number) DO NOTHING`,
   )
-  for (const p of fresh) add.run(p.item_number, p.fileUrl, p.color, p.print === "L" ? "large" : null)
+  for (const p of fresh) add.run(p.item_number, p.fileUrl, p.color, p.print === "L" ? "large" : null, todayVN())
   return { ok: true, range, written: fresh.length }
 }
 
