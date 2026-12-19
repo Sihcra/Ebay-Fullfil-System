@@ -23,6 +23,7 @@ export type MunPreview =
 export type PickByHand = {
   ok: false
   pick: true
+  twoSided: boolean // Mun task over 1 token; otherwise only the front is picked
   error: string
   item_number: string
   print: "S" | "L"
@@ -50,6 +51,7 @@ export async function previewMunDesign(title: string, folderLink: string, token?
     return {
       ok: false,
       pick: true,
+      twoSided,
       error: twoSided ? `In 2 mặt (task ${token} token), chọn file mặt trước và mặt sau.` : `${"error" in pick ? pick.error : ""} Chọn file bằng tay.`,
       ...t,
       files: images.map((f) => ({ id: f.id, name: f.name, size: f.width && f.height ? `${f.width}x${f.height}` : "" })),
