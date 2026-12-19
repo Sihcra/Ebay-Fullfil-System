@@ -2,11 +2,15 @@
 
 import { revalidatePath } from "next/cache"
 import { writeItemLinks } from "@/lib/itemColor"
-import { searchDesigns } from "@/lib/repo"
+import { searchDesigns, type DesignFilter } from "@/lib/repo"
 
-export async function searchDesignsAction(q: string, page: number) {
+const isDay = (s: unknown) => s === undefined || s === "" || (typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s))
+const SORTS = ["date_desc", "date_asc", "item"]
+
+export async function searchDesignsAction(q: string, page: number, f: DesignFilter = {}) {
   if (typeof q !== "string" || q.length > 200 || !Number.isInteger(page) || page < 1) return { rows: [], total: 0 }
-  return searchDesigns(q, page)
+  if (!isDay(f?.from) || !isDay(f?.to) || (f?.sort !== undefined && !SORTS.includes(f.sort))) return { rows: [], total: 0 }
+  return searchDesigns(q, page, { from: f.from || undefined, to: f.to || undefined, sort: f.sort })
 }
 
 /** Fix the design links of one item (e.g. front and back picked the wrong way round); writes ITEM B, C, D. */
